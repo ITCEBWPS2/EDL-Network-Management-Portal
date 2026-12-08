@@ -1,0 +1,29 @@
+[Unit]
+Description=EDL Network Management Portal (Gunicorn WSGI)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=notify
+User=edlportal
+Group=www-data
+RuntimeDirectory=edl-portal
+RuntimeDirectoryMode=0750
+WorkingDirectory=/opt/edl-portal
+EnvironmentFile=/opt/edl-portal/.env
+ExecStart=/opt/edl-portal/.venv/bin/gunicorn --config /opt/edl-portal/deploy/gunicorn/gunicorn.conf.py config.wsgi:application
+ExecReload=/bin/kill -s HUP $MAINPID
+Restart=always
+RestartSec=5
+KillMode=mixed
+TimeoutStopSec=30
+
+# Process hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/edl-portal/media /run/edl-portal
+
+[Install]
+WantedBy=multi-user.target

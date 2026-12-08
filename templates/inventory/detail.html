@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+
+{% block title %}{{ record.site_name }} | Network Inventory Detail{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page py-4 py-md-5">
+    <div class="container">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb small mb-1">
+                        <li class="breadcrumb-item"><a href="{% url 'core:home' %}">Main Menu</a></li>
+                        <li class="breadcrumb-item"><a href="{% url 'inventory:search' %}">Search</a></li>
+                        <li class="breadcrumb-item active" aria-current="page">{{ record.site_name }}</li>
+                    </ol>
+                </nav>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <h1 class="h3 fw-bold text-dark mb-0">{{ record.site_name }}</h1>
+                    {% if record.is_sample %}
+                    <span class="badge rounded-pill text-bg-warning">Sample Data</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                {% if can_edit %}
+                <a href="{% url 'inventory_manage:update' record.pk %}" class="btn btn-outline-primary">
+                    Edit Record
+                </a>
+                {% endif %}
+                {% if can_delete %}
+                <a href="{% url 'inventory_manage:delete' record.pk %}" class="btn btn-outline-danger">
+                    Delete
+                </a>
+                {% endif %}
+                {% if from_inventory_console %}
+                <a href="{% url 'inventory_manage:list' %}" class="btn edl-btn-primary">
+                    &larr; Back to Inventory
+                </a>
+                {% else %}
+                <a href="{% url 'inventory:search' %}" class="btn edl-btn-primary">
+                    &larr; Back to Search
+                </a>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if searched_ip %}
+        <div class="alert alert-info d-flex align-items-center gap-2 mb-4">
+            <span class="badge edl-ip-highlight">Matched IP: {{ searched_ip }}</span>
+            <span class="small">This network range (<code>{{ record.ip_range }}</code>) matches the IP address you searched.</span>
+        </div>
+        {% endif %}
+
+        <div class="row g-4">
+            <div class="col-12 col-lg-7">
+                <div class="edl-surface-card p-4 h-100">
+                    <h2 class="h5 fw-bold text-dark mb-3 pb-2 border-bottom">Network &amp; Location Details</h2>
+                    <dl class="row mb-0 g-3">
+                        <dt class="col-sm-4 text-secondary small">Division</dt>
+                        <dd class="col-sm-8 fw-medium mb-0">{{ record.division }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Area Office</dt>
+                        <dd class="col-sm-8 fw-medium mb-0">{{ record.area_office }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">District</dt>
+                        <dd class="col-sm-8 fw-medium mb-0">{{ record.district }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Site Name</dt>
+                        <dd class="col-sm-8 fw-semibold mb-0">{{ record.site_name }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Circuit ID / Connection Number</dt>
+                        <dd class="col-sm-8 fw-medium mb-0">{{ record.connection_name }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">ISP / Provider</dt>
+                        <dd class="col-sm-8 mb-0">{{ record.provider }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Connection Type</dt>
+                        <dd class="col-sm-8 mb-0">
+                            <span class="badge rounded-pill text-bg-light border text-dark">
+                                {{ record.connection_type_label }}
+                            </span>
+                        </dd>
+
+                        <dt class="col-sm-4 text-secondary small">IP Range / CIDR</dt>
+                        <dd class="col-sm-8 mb-0">
+                            <code class="edl-cidr-code edl-cidr-code--matched">{{ record.ip_range }}</code>
+                        </dd>
+
+                        <dt class="col-sm-4 text-secondary small">Gateway IP</dt>
+                        <dd class="col-sm-8 mb-0">
+                            {% if record.gateway_ip %}
+                            <code>{{ record.gateway_ip }}</code>
+                            {% else %}
+                            <span class="text-muted">&mdash;</span>
+                            {% endif %}
+                        </dd>
+
+                        <dt class="col-sm-4 text-secondary small">Address / Location</dt>
+                        <dd class="col-sm-8 mb-0">{{ record.address|default:"—" }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Site Coordinates</dt>
+                        <dd class="col-sm-8 mb-0">
+                            {% if record.site_location and record.site_location.has_coordinates %}
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <code>{{ record.latitude }}, {{ record.longitude }}</code>
+                                <span class="badge text-bg-light border text-secondary">Map Ready</span>
+                                <a href="{% url 'locations:detail' record.site_location.pk %}" class="btn btn-outline-primary btn-sm py-0 px-2">
+                                    View Site on Map
+                                </a>
+                            </div>
+                            {% else %}
+                            <span class="text-muted">Not mapped</span>
+                            {% endif %}
+                        </dd>
+
+                        <dt class="col-sm-4 text-secondary small">Description</dt>
+                        <dd class="col-sm-8 mb-0">{{ record.description|default:"—" }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Created Date</dt>
+                        <dd class="col-sm-8 small text-secondary mb-0">{{ record.created_at|date:"Y-m-d H:i" }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Last Updated</dt>
+                        <dd class="col-sm-8 small text-secondary mb-0">{{ record.updated_at|date:"Y-m-d H:i" }}</dd>
+                    </dl>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-5">
+                <div class="edl-surface-card p-4 h-100">
+                    <h2 class="h5 fw-bold text-dark mb-3 pb-2 border-bottom">Subnet Technical Summary</h2>
+                    <dl class="row mb-0 g-3">
+                        <dt class="col-5 text-secondary small">IP Version</dt>
+                        <dd class="col-7 fw-semibold mb-0">{{ subnet_summary.ip_version }}</dd>
+
+                        <dt class="col-5 text-secondary small">Network Address</dt>
+                        <dd class="col-7 mb-0"><code>{{ subnet_summary.network_address }}</code></dd>
+
+                        <dt class="col-5 text-secondary small">Prefix Length</dt>
+                        <dd class="col-7 mb-0"><code>/{{ subnet_summary.prefix_length }}</code></dd>
+
+                        <dt class="col-5 text-secondary small">Subnet Mask</dt>
+                        <dd class="col-7 mb-0"><code>{{ subnet_summary.netmask }}</code></dd>
+
+                        <dt class="col-5 text-secondary small">Host Mask</dt>
+                        <dd class="col-7 mb-0"><code>{{ subnet_summary.hostmask }}</code></dd>
+
+                        <dt class="col-5 text-secondary small">Broadcast Address</dt>
+                        <dd class="col-7 mb-0"><code>{{ subnet_summary.broadcast_address }}</code></dd>
+
+                        <dt class="col-5 text-secondary small">Usable Host Range</dt>
+                        <dd class="col-7 mb-0">
+                            <code>{{ subnet_summary.first_usable }}</code> &ndash; <code>{{ subnet_summary.last_usable }}</code>
+                        </dd>
+
+                        <dt class="col-5 text-secondary small">Usable Hosts</dt>
+                        <dd class="col-7 fw-semibold mb-0">{{ subnet_summary.usable_hosts }}</dd>
+
+                        <dt class="col-5 text-secondary small">Total Addresses</dt>
+                        <dd class="col-7 mb-0">{{ subnet_summary.total_addresses }}</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

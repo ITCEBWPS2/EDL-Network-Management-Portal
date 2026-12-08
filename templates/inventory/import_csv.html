@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+
+{% block title %}Import CSV | EDL Network Management Portal{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page py-4 py-md-5">
+    <div class="container">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb small mb-1">
+                        <li class="breadcrumb-item"><a href="{% url 'core:home' %}">Main Menu</a></li>
+                        <li class="breadcrumb-item"><a href="{% url 'inventory_manage:list' %}">Inventory</a></li>
+                        <li class="breadcrumb-item active" aria-current="page">Import CSV</li>
+                    </ol>
+                </nav>
+                <h1 class="h3 fw-bold text-dark mb-0">Bulk CSV Inventory Import</h1>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{% url 'inventory_manage:import_template' %}" class="btn btn-outline-primary btn-sm px-3">
+                    Download Sample Template
+                </a>
+                <a href="{% url 'inventory_manage:list' %}" class="btn btn-outline-secondary btn-sm px-3">
+                    &larr; Back to Inventory
+                </a>
+            </div>
+        </div>
+
+        {% if validation_errors %}
+        <div class="alert alert-danger mb-4" role="alert">
+            <div class="fw-bold mb-2">
+                Import aborted &mdash; {{ validation_errors|length }} validation error{{ validation_errors|length|pluralize }} found{% if uploaded_filename %} in "{{ uploaded_filename }}"{% endif %}. No records were saved.
+            </div>
+            <ul class="mb-0 small">
+                {% for err in validation_errors %}
+                <li>{{ err }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        {% if preview_rows %}
+        <div class="edl-surface-card p-4 mb-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div>
+                    <span class="badge text-bg-success mb-1">Validation Passed</span>
+                    <h2 class="h5 fw-bold text-dark mb-0">
+                        Import Preview ({{ preview_rows|length }} record{{ preview_rows|length|pluralize }} from "{{ uploaded_filename }}")
+                    </h2>
+                </div>
+                <form method="post" class="d-flex gap-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="confirm_token" value="{{ confirm_token }}">
+                    <a href="{% url 'inventory_manage:import_csv' %}" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-success fw-semibold px-4">
+                        Confirm &amp; Import {{ preview_rows|length }} Record{{ preview_rows|length|pluralize }}
+                    </button>
+                </form>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0 small">
+                    <thead class="edl-table-head">
+                        <tr>
+                            <th>Division</th>
+                            <th>Area Office</th>
+                            <th>District</th>
+                            <th>Site Name</th>
+                            <th>Circuit ID / Connection Number</th>
+                            <th>Provider</th>
+                            <th>Type</th>
+                            <th>IP Range / CIDR</th>
+                            <th>Gateway</th>
+                            <th>Coordinates</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in preview_rows %}
+                        <tr>
+                            <td>{{ row.division }}</td>
+                            <td>{{ row.area_office }}</td>
+                            <td>{{ row.district }}</td>
+                            <td class="fw-semibold">{{ row.site_name }}</td>
+                            <td>{{ row.connection_name }}</td>
+                            <td>{{ row.provider }}</td>
+                            <td>{{ row.connection_type }}</td>
+                            <td><code>{{ row.ip_range }}</code></td>
+                            <td><code>{{ row.gateway_ip|default:"—" }}</code></td>
+                            <td>
+                                {% if row.latitude and row.longitude %}
+                                <code>{{ row.latitude }}, {{ row.longitude }}</code>
+                                {% else %}
+                                <span class="text-muted">Not mapped</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="edl-surface-card p-4">
+            <h2 class="h5 fw-bold text-dark mb-3">Upload CSV File for Validation</h2>
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label for="{{ form.csv_file.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                        {{ form.csv_file.label }}
+                    </label>
+                    {{ form.csv_file }}
+                    <div class="form-text">{{ form.csv_file.help_text }}</div>
+                    {% if form.csv_file.errors %}
+                    <div class="invalid-feedback d-block">{{ form.csv_file.errors.0 }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="bg-light border rounded p-3 mb-3 small">
+                    <div class="fw-semibold text-dark mb-1">Expected Columns:</div>
+                    <code class="d-block text-break">{{ required_headers|join:", " }}</code>
+                </div>
+
+                <button type="submit" class="btn edl-btn-primary px-4">
+                    Validate &amp; Preview CSV
+                </button>
+            </form>
+        </div>
+    </div>
+</section>
+{% endblock %}

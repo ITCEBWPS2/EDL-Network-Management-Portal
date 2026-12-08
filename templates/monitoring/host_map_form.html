@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}Map Zabbix Host | EDL Network Management Portal{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page py-4 py-md-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-12 col-lg-8">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+                    <div>
+                        <nav aria-label="breadcrumb">
+                            <ol class="breadcrumb small mb-1">
+                                <li class="breadcrumb-item"><a href="{% url 'core:home' %}">Main Menu</a></li>
+                                <li class="breadcrumb-item"><a href="{% url 'monitoring:dashboard' %}">Monitor</a></li>
+                                <li class="breadcrumb-item"><a href="{% url 'monitoring:host_detail' host.pk %}">{{ host.display_name }}</a></li>
+                                <li class="breadcrumb-item active" aria-current="page">Map to Inventory</li>
+                            </ol>
+                        </nav>
+                        <h1 class="h3 fw-bold text-dark mb-0">Map Zabbix Host to Inventory Site</h1>
+                    </div>
+                    <a href="{% url 'monitoring:host_detail' host.pk %}" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+
+                <div class="edl-surface-card p-4 mb-4 bg-light">
+                    <div class="small text-secondary mb-1">Zabbix Host</div>
+                    <div class="fw-bold text-dark">{{ host.display_name }}</div>
+                    <div class="small text-secondary">
+                        Technical Host: <code>{{ host.host_code }}</code> &middot; Primary IP: <code>{{ host.primary_ip|default:"—" }}</code>
+                    </div>
+                </div>
+
+                {% if form.non_field_errors %}
+                <div class="alert alert-danger" role="alert">
+                    {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+
+                <form method="post" class="edl-surface-card p-4 p-md-5" novalidate>
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="{{ form.site_location.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                            {{ form.site_location.label }}{% if not can_assign_device_type %} <span class="text-danger">*</span>{% endif %}
+                        </label>
+                        {{ form.site_location }}
+                        {% if can_assign_device_type %}
+                        <div class="form-text">Required unless assigning a Manual Device Type only.</div>
+                        {% endif %}
+                        {% if form.site_location.errors %}
+                        <div class="invalid-feedback d-block">{{ form.site_location.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.inventory_record.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                            {{ form.inventory_record.label }}
+                        </label>
+                        {{ form.inventory_record }}
+                        <div class="form-text">Optional: select a specific network circuit/connection belonging to the chosen site.</div>
+                        {% if form.inventory_record.errors %}
+                        <div class="invalid-feedback d-block">{{ form.inventory_record.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    {% if can_assign_device_type and form.device_type %}
+                    <div class="mb-3">
+                        <label for="{{ form.device_type.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                            {{ form.device_type.label }}
+                        </label>
+                        {{ form.device_type }}
+                        <div class="form-text">Takes highest priority over Zabbix tags, host groups, and Zabbix inventory type.</div>
+                        {% if form.device_type.errors %}
+                        <div class="invalid-feedback d-block">{{ form.device_type.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+
+                    <div class="mb-4">
+                        <label for="{{ form.notes.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                            {{ form.notes.label }}
+                        </label>
+                        {{ form.notes }}
+                        {% if form.notes.errors %}
+                        <div class="invalid-feedback d-block">{{ form.notes.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+                        <a href="{% url 'monitoring:host_detail' host.pk %}" class="btn btn-outline-secondary px-4">Cancel</a>
+                        <button type="submit" class="btn edl-btn-primary px-4">Save Host Mapping</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

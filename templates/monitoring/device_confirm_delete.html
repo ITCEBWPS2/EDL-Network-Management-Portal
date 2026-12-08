@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}Delete Registered Device | Monitor | EDL Network Management Portal{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page py-4 py-md-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-12 col-lg-7">
+                <div class="edl-surface-card p-4 p-md-5">
+                    <span class="badge text-bg-danger mb-2">Confirm Deletion</span>
+                    <h1 class="h4 fw-bold text-dark mb-2">Delete Registered Device "{{ device.device_name }}"?</h1>
+                    <p class="small text-secondary mb-4">
+                        This removes the registered {{ device.get_device_type_display }} record ({{ device.ip_address|default:"Unmanaged / No IP" }}) from Device Inventory.
+                        Any linked Zabbix host or Inventory circuit remains preserved.
+                    </p>
+                    <form method="post" class="d-flex justify-content-end gap-2">
+                        {% csrf_token %}
+                        <a href="{% url 'monitoring:dashboard' %}#registered-devices" class="btn btn-outline-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-danger">Delete Device</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,5 @@
+Django>=6.1,<6.2
+python-dotenv>=1.2,<2.0
+psycopg[binary]>=3.3,<4.0
+requests>=2.34,<3.0
+reportlab>=5.0,<6.0

@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+
+{% block title %}User Management | Administration | EDL Network Management Portal{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page pb-5">
+    <div class="edl-search-header py-4 py-md-5 text-white">
+        <div class="container">
+            <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+                <div>
+                    <span class="edl-hero-eyebrow mb-2">Administration</span>
+                    <h1 class="h2 fw-bold mb-1">Portal User Management</h1>
+                    <p class="mb-0 small text-white-50">
+                        Manage EDL staff accounts, assign RBAC roles, and activate or deactivate portal access.
+                    </p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{% url 'portal_admin:user_create' %}" class="btn btn-primary btn-sm px-3 fw-semibold">
+                        + Create User
+                    </a>
+                    <a href="{% url 'portal_admin:audit_logs' %}" class="btn btn-outline-light btn-sm px-3">
+                        Audit Logs
+                    </a>
+                    <a href="{% url 'core:home' %}" class="btn btn-outline-light btn-sm px-3">
+                        &larr; Main Menu
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container edl-search-container">
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="edl-surface-card p-3 p-md-4 h-100">
+                    <div class="small fw-semibold text-secondary text-uppercase mb-1">Total Users</div>
+                    <div class="display-6 fw-bold text-dark">{{ total_users }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="edl-surface-card p-3 p-md-4 h-100 edl-kpi-available">
+                    <div class="small fw-semibold text-secondary text-uppercase mb-1">Active Accounts</div>
+                    <div class="display-6 fw-bold text-success">{{ active_users }}</div>
+                </div>
+            </div>
+            <div class="col-12 col-md-6">
+                <div class="edl-surface-card p-3 p-md-4 h-100">
+                    <form method="get" action="{% url 'portal_admin:user_list' %}" class="row g-2 align-items-end">
+                        <div class="col-12 col-sm-5">
+                            <label for="id_q" class="form-label small fw-semibold text-secondary mb-1">Search</label>
+                            <input type="text" name="q" id="id_q" value="{{ q }}" class="form-control form-control-sm" placeholder="Username, name, email...">
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <label for="id_role" class="form-label small fw-semibold text-secondary mb-1">Role</label>
+                            <select name="role" id="id_role" class="form-select form-select-sm">
+                                <option value="">All Roles</option>
+                                {% for code, label in role_choices %}
+                                <option value="{{ code }}" {% if role_filter == code %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6 col-sm-2">
+                            <label for="id_active" class="form-label small fw-semibold text-secondary mb-1">Status</label>
+                            <select name="active" id="id_active" class="form-select form-select-sm">
+                                <option value="">All</option>
+                                <option value="1" {% if active_filter == '1' %}selected{% endif %}>Active</option>
+                                <option value="0" {% if active_filter == '0' %}selected{% endif %}>Inactive</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-sm-2 d-flex gap-1">
+                            <button type="submit" class="btn btn-primary btn-sm w-100">Filter</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="edl-surface-card p-0 overflow-hidden">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">Username</th>
+                            <th>Full Name</th>
+                            <th>Email &amp; Department</th>
+                            <th>Role</th>
+                            <th>Status</th>
+                            <th>Last Login</th>
+                            <th class="text-end pe-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for portal_user in page_obj %}
+                        <tr>
+                            <td class="ps-4 fw-semibold">
+                                {{ portal_user.username }}
+                                {% if portal_user.pk == user.pk %}
+                                <span class="badge text-bg-light border text-secondary ms-1">You</span>
+                                {% endif %}
+                                {% if portal_user.is_superuser %}
+                                <span class="badge text-bg-dark ms-1">Superuser</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if portal_user.get_full_name %}
+                                {{ portal_user.get_full_name }}
+                                {% else %}
+                                <span class="text-secondary">&mdash;</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="small">{{ portal_user.email|default:"—" }}</div>
+                                {% if portal_user.department %}
+                                <div class="small text-secondary">{{ portal_user.department }}</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if portal_user.is_portal_admin %}
+                                <span class="badge text-bg-info text-dark">{{ portal_user.display_role }}</span>
+                                {% elif portal_user.role == 'ENGINEER' %}
+                                <span class="badge text-bg-primary">{{ portal_user.display_role }}</span>
+                                {% else %}
+                                <span class="badge text-bg-secondary">{{ portal_user.display_role }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if portal_user.is_active %}
+                                <span class="badge text-bg-success">Active</span>
+                                {% else %}
+                                <span class="badge text-bg-danger">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td class="small text-secondary">
+                                {% if portal_user.last_login %}
+                                {{ portal_user.last_login|date:"Y-m-d H:i" }}
+                                {% else %}
+                                Never
+                                {% endif %}
+                            </td>
+                            <td class="text-end pe-4">
+                                <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                                    <a href="{% url 'portal_admin:user_edit' portal_user.pk %}" class="btn btn-outline-primary btn-sm">
+                                        Edit
+                                    </a>
+                                    <a href="{% url 'portal_admin:user_password' portal_user.pk %}" class="btn btn-outline-secondary btn-sm">
+                                        Password
+                                    </a>
+                                    {% if portal_user.pk != user.pk %}
+                                    <form method="post" action="{% url 'portal_admin:user_toggle_active' portal_user.pk %}" class="d-inline">
+                                        {% csrf_token %}
+                                        {% if portal_user.is_active %}
+                                        <button type="submit" class="btn btn-outline-warning text-dark btn-sm">Deactivate</button>
+                                        {% else %}
+                                        <button type="submit" class="btn btn-outline-success btn-sm">Activate</button>
+                                        {% endif %}
+                                    </form>
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline-danger btn-sm"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#edlDeleteUserModal"
+                                        data-delete-url="{% url 'portal_admin:user_delete' portal_user.pk %}"
+                                        data-delete-username="{{ portal_user.username }}"
+                                    >
+                                        Delete
+                                    </button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center py-5 text-secondary">
+                                No portal users matched the active filters.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if page_obj.has_other_pages %}
+            <div class="d-flex justify-content-between align-items-center px-4 py-3 border-top bg-light">
+                <div class="small text-secondary">
+                    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                </div>
+                <nav aria-label="User list pagination">
+                    <ul class="pagination pagination-sm mb-0">
+                        {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if role_filter %}&role={{ role_filter|urlencode }}{% endif %}{% if active_filter %}&active={{ active_filter|urlencode }}{% endif %}">Previous</a>
+                        </li>
+                        {% endif %}
+                        {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if role_filter %}&role={{ role_filter|urlencode }}{% endif %}{% if active_filter %}&active={{ active_filter|urlencode }}{% endif %}">Next</a>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<!-- Delete User Confirmation Modal -->
+<div class="modal fade" id="edlDeleteUserModal" tabindex="-1" aria-labelledby="edlDeleteUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-danger text-white">
+                <h2 class="modal-title fs-5 fw-semibold mb-0" id="edlDeleteUserModalLabel">
+                    Confirm User Deletion
+                </h2>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">
+                    Are you sure you want to permanently delete user account
+                    <strong id="edlDeleteTargetUsername" class="text-danger"></strong>?
+                </p>
+                <p class="small text-secondary mb-0">
+                    This action removes the user's login account while preserving related network inventory, monitoring, and audit records.
+                </p>
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <form id="edlDeleteUserForm" method="post" action="">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger btn-sm">Delete User</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+    const modalEl = document.getElementById('edlDeleteUserModal');
+    if (!modalEl) return;
+
+    const usernameEl = document.getElementById('edlDeleteTargetUsername');
+    const formEl = document.getElementById('edlDeleteUserForm');
+
+    modalEl.addEventListener('show.bs.modal', function (event) {
+        const triggerBtn = event.relatedTarget;
+        if (!triggerBtn) return;
+
+        const deleteUrl = triggerBtn.getAttribute('data-delete-url') || '';
+        const username = triggerBtn.getAttribute('data-delete-username') || '';
+        if (formEl) {
+            formEl.setAttribute('action', deleteUrl);
+        }
+        if (usernameEl) {
+            usernameEl.textContent = username;
+        }
+    });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+
+{% block title %}{{ site.site_name }} | Location Details{% endblock %}
+
+{% block extra_head %}
+{% if has_valid_coords %}
+<link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page py-4 py-md-5">
+    <div class="container">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb small mb-1">
+                        <li class="breadcrumb-item"><a href="{% url 'core:home' %}">Main Menu</a></li>
+                        <li class="breadcrumb-item"><a href="{% url 'locations:map' %}">Location Map</a></li>
+                        <li class="breadcrumb-item active" aria-current="page">{{ site.site_name }}</li>
+                    </ol>
+                </nav>
+                <h1 class="h3 fw-bold text-dark mb-0">{{ site.site_name }}</h1>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                {% if can_edit and first_connection %}
+                <a href="{% url 'inventory_manage:update' first_connection.pk %}" class="btn btn-outline-primary">
+                    {% if has_valid_coords %}Edit Site &amp; Coordinates{% else %}Add Missing Coordinates{% endif %}
+                </a>
+                {% endif %}
+                <a href="{% url 'locations:map' %}" class="btn edl-btn-primary">
+                    &larr; Back to Location Map
+                </a>
+            </div>
+        </div>
+
+        {% if not has_valid_coords %}
+        <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4" role="alert">
+            <div>
+                <strong>Coordinates Missing:</strong> This physical site does not yet have valid latitude and longitude coordinates and is not plotted on the interactive map.
+            </div>
+            {% if can_edit and first_connection %}
+            <a href="{% url 'inventory_manage:update' first_connection.pk %}" class="btn btn-sm btn-warning fw-semibold">
+                Update Coordinates
+            </a>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <div class="row g-4 mb-4">
+            <div class="col-12 col-lg-6">
+                <div class="edl-surface-card p-4 h-100">
+                    <h2 class="h5 fw-bold text-dark mb-3 pb-2 border-bottom">Physical Site Information</h2>
+                    <dl class="row mb-0 g-3">
+                        <dt class="col-sm-4 text-secondary small">Division</dt>
+                        <dd class="col-sm-8 fw-medium mb-0">{{ site.division }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Area Office</dt>
+                        <dd class="col-sm-8 fw-medium mb-0">{{ site.area_office }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">District</dt>
+                        <dd class="col-sm-8 fw-medium mb-0">{{ site.district }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Site Name</dt>
+                        <dd class="col-sm-8 fw-semibold mb-0">{{ site.site_name }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Full Address</dt>
+                        <dd class="col-sm-8 mb-0">{{ site.full_address|default:"—" }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Coordinates</dt>
+                        <dd class="col-sm-8 mb-0">
+                            {% if has_valid_coords %}
+                            <code>{{ site.latitude }}, {{ site.longitude }}</code>
+                            {% else %}
+                            <span class="badge text-bg-warning">Need to be added</span>
+                            {% endif %}
+                        </dd>
+
+                        <dt class="col-sm-4 text-secondary small">Total Connections</dt>
+                        <dd class="col-sm-8 mb-0">
+                            <span class="badge text-bg-primary">{{ connection_count }} connection{{ connection_count|pluralize }}</span>
+                        </dd>
+                    </dl>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-6">
+                <div class="edl-surface-card overflow-hidden h-100 d-flex flex-column">
+                    <div class="px-4 py-3 border-bottom bg-light d-flex justify-content-between align-items-center">
+                        <h2 class="h6 fw-bold text-dark mb-0">Site Map Preview</h2>
+                        {% if has_valid_coords %}
+                        <span class="small text-secondary font-monospace">{{ site.latitude }}, {{ site.longitude }}</span>
+                        {% endif %}
+                    </div>
+                    {% if has_valid_coords %}
+                    <div id="edlSiteDetailMap" class="edl-leaflet-detail-map flex-grow-1"></div>
+                    {% else %}
+                    <div class="p-4 text-center text-secondary my-auto">
+                        <p class="mb-0 small">No coordinates stored for this site. Add latitude and longitude to display this site on the map.</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="edl-surface-card overflow-hidden">
+            <div class="px-4 py-3 border-bottom bg-light d-flex justify-content-between align-items-center">
+                <h2 class="h5 fw-bold text-dark mb-0">Associated Network Connections ({{ connection_count }})</h2>
+            </div>
+
+            {% if connections %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 edl-results-table">
+                    <thead class="edl-table-head">
+                        <tr>
+                            <th>Circuit ID / Connection Number</th>
+                            <th>Provider</th>
+                            <th>Connection Type</th>
+                            <th>IP Range / CIDR</th>
+                            <th>Gateway IP</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for conn in connections %}
+                        <tr>
+                            <td class="fw-semibold">
+                                {{ conn.connection_name }}
+                                {% if conn.is_sample %}
+                                <span class="badge rounded-pill text-bg-light border text-secondary ms-1">Sample</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ conn.provider }}</td>
+                            <td>
+                                <span class="badge rounded-pill text-bg-light border text-dark">
+                                    {{ conn.connection_type_label }}
+                                </span>
+                            </td>
+                            <td><code class="edl-cidr-code">{{ conn.ip_range }}</code></td>
+                            <td>
+                                {% if conn.gateway_ip %}
+                                <code>{{ conn.gateway_ip }}</code>
+                                {% else %}
+                                <span class="text-muted">&mdash;</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{% if can_edit %}{% url 'inventory_manage:detail' conn.pk %}{% else %}{% url 'inventory:detail' conn.pk %}{% endif %}" class="btn btn-outline-primary">
+                                        View
+                                    </a>
+                                    {% if can_edit %}
+                                    <a href="{% url 'inventory_manage:update' conn.pk %}" class="btn btn-outline-secondary">
+                                        Edit
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="p-4 text-center text-secondary small">
+                No network connections are currently associated with this site.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if has_valid_coords %}
+<script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    if (typeof L === 'undefined') {
+        return;
+    }
+    const lat = parseFloat('{{ site.latitude }}');
+    const lon = parseFloat('{{ site.longitude }}');
+    const map = L.map('edlSiteDetailMap').setView([lat, lon], 14);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    L.marker([lat, lon]).addTo(map).bindPopup(
+        '<strong>{{ site.site_name|escapejs }}</strong><br>{{ site.latitude }}, {{ site.longitude }}',
+        { autoPanPaddingTopLeft: L.point(20, 48) }
+    ).openPopup();
+    window.addEventListener('resize', function () {
+        map.invalidateSize();
+    });
+    setTimeout(function () {
+        map.invalidateSize();
+    }, 100);
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+
+{% block title %}Alert History | EDL Network Management Portal{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page pb-5">
+    <div class="edl-search-header py-4 py-md-5 text-white">
+        <div class="container">
+            <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+                <div>
+                    <span class="edl-hero-eyebrow mb-2">Zabbix Alert Lifecycle</span>
+                    <h1 class="h2 fw-bold mb-1">Network Alert History</h1>
+                    <p class="text-white-50 mb-0">
+                        Track active router availability problems, acknowledgements, recovery events, and downtime durations.
+                    </p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    {% if can_manage_settings %}
+                    <a href="{% url 'monitoring:alert_settings' %}" class="btn btn-outline-light btn-sm px-3">
+                        Notification Settings
+                    </a>
+                    {% endif %}
+                    <a href="{% url 'monitoring:dashboard' %}" class="btn btn-outline-light btn-sm px-3">
+                        &larr; Monitor Dashboard
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container edl-search-container">
+        <!-- Lifecycle Summary Strip -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-lg-3">
+                <a href="?status=active" class="text-decoration-none">
+                    <div class="edl-surface-card p-3 h-100 edl-kpi-unavailable">
+                        <div class="small fw-semibold text-secondary text-uppercase">Active Alerts</div>
+                        <div class="h3 fw-bold text-danger mb-0">{{ active_count }}</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-lg-3">
+                <a href="?status=resolved" class="text-decoration-none">
+                    <div class="edl-surface-card p-3 h-100 edl-kpi-available">
+                        <div class="small fw-semibold text-secondary text-uppercase">Resolved Alerts</div>
+                        <div class="h3 fw-bold text-success mb-0">{{ resolved_count }}</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-lg-3">
+                <a href="?status=acknowledged" class="text-decoration-none">
+                    <div class="edl-surface-card p-3 h-100">
+                        <div class="small fw-semibold text-secondary text-uppercase">Acknowledged</div>
+                        <div class="h3 fw-bold text-primary mb-0">{{ acknowledged_count }}</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-lg-3">
+                <a href="?status=unacknowledged" class="text-decoration-none">
+                    <div class="edl-surface-card p-3 h-100 edl-kpi-problem">
+                        <div class="small fw-semibold text-secondary text-uppercase">Unacknowledged</div>
+                        <div class="h3 fw-bold text-warning-emphasis mb-0">{{ unacknowledged_count }}</div>
+                    </div>
+                </a>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="edl-surface-card p-4 mb-4">
+            <form method="get" action="{% url 'monitoring:alert_history' %}">
+                <div class="row g-2 align-items-stretch mb-3">
+                    <div class="col-12 col-lg">
+                        <label for="{{ filter_form.q.id_for_label }}" class="visually-hidden">Search Alerts</label>
+                        {{ filter_form.q }}
+                    </div>
+                    <div class="col-6 col-lg-auto d-grid">
+                        <button type="submit" class="btn edl-btn-primary px-4">Search</button>
+                    </div>
+                    <div class="col-6 col-lg-auto d-grid">
+                        <a href="{% url 'monitoring:alert_history' %}" class="btn btn-outline-secondary px-4">Clear</a>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-12 col-sm-6 col-lg-3">
+                        <label for="{{ filter_form.division.id_for_label }}" class="form-label small fw-semibold text-secondary">Division</label>
+                        {{ filter_form.division }}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-3">
+                        <label for="{{ filter_form.area_office.id_for_label }}" class="form-label small fw-semibold text-secondary">Area Office</label>
+                        {{ filter_form.area_office }}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-3">
+                        <label for="{{ filter_form.district.id_for_label }}" class="form-label small fw-semibold text-secondary">District</label>
+                        {{ filter_form.district }}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-3">
+                        <label for="{{ filter_form.site.id_for_label }}" class="form-label small fw-semibold text-secondary">Site</label>
+                        {{ filter_form.site }}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-3">
+                        <label for="{{ filter_form.device.id_for_label }}" class="form-label small fw-semibold text-secondary">Device</label>
+                        {{ filter_form.device }}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-2">
+                        <label for="{{ filter_form.severity.id_for_label }}" class="form-label small fw-semibold text-secondary">Severity</label>
+                        {{ filter_form.severity }}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-3">
+                        <label for="{{ filter_form.status.id_for_label }}" class="form-label small fw-semibold text-secondary">Status</label>
+                        {{ filter_form.status }}
+                    </div>
+                    <div class="col-6 col-lg-2">
+                        <label for="{{ filter_form.date_from.id_for_label }}" class="form-label small fw-semibold text-secondary">From Date</label>
+                        {{ filter_form.date_from }}
+                    </div>
+                    <div class="col-6 col-lg-2">
+                        <label for="{{ filter_form.date_to.id_for_label }}" class="form-label small fw-semibold text-secondary">To Date</label>
+                        {{ filter_form.date_to }}
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- Alert History Table -->
+        <div class="edl-surface-card overflow-hidden">
+            <div class="px-4 py-3 border-bottom bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <h2 class="h6 fw-bold text-dark mb-0">Alert Events</h2>
+                {% if page_obj.paginator.count %}
+                <span class="small text-secondary">
+                    Showing {{ page_obj.start_index }}&ndash;{{ page_obj.end_index }} of {{ page_obj.paginator.count }}
+                </span>
+                {% endif %}
+            </div>
+
+            {% if page_obj.object_list %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 edl-results-table">
+                    <thead class="edl-table-head">
+                        <tr>
+                            <th>Severity</th>
+                            <th>Device / IP</th>
+                            <th>Division &amp; Site</th>
+                            <th>Problem</th>
+                            <th>Status</th>
+                            <th>Problem Time</th>
+                            <th>Recovery Time</th>
+                            <th>Downtime</th>
+                            <th>Acknowledged</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for alert in page_obj %}
+                        <tr>
+                            <td class="text-nowrap">
+                                <span class="badge edl-sev-badge edl-sev-badge--{{ alert.severity }}">
+                                    {{ alert.get_severity_display }}
+                                </span>
+                            </td>
+                            <td>
+                                <a href="{% url 'monitoring:alert_detail' alert.pk %}" class="fw-semibold text-decoration-none edl-site-link">
+                                    {{ alert.device_name }}
+                                </a>
+                                <div class="small text-secondary"><code>{{ alert.ip_address|default:"—" }}</code></div>
+                            </td>
+                            <td class="small">
+                                {% if alert.site_location %}
+                                <div class="fw-medium">{{ alert.site_location.site_name }}</div>
+                                <div class="text-secondary">{{ alert.site_location.division }} &middot; {{ alert.site_location.district }}</div>
+                                {% else %}
+                                <span class="text-muted">Unmapped</span>
+                                {% endif %}
+                            </td>
+                            <td class="small">{{ alert.problem_description }}</td>
+                            <td class="text-nowrap">
+                                {% if alert.status == 'ACTIVE' %}
+                                <span class="badge text-bg-danger">Active</span>
+                                {% else %}
+                                <span class="badge text-bg-success">Resolved</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-nowrap small text-secondary">{{ alert.detected_at|date:"Y-m-d H:i:s" }}</td>
+                            <td class="text-nowrap small text-secondary">
+                                {% if alert.resolved_at %}{{ alert.resolved_at|date:"Y-m-d H:i:s" }}{% else %}&mdash;{% endif %}
+                            </td>
+                            <td class="text-nowrap small fw-medium">{{ alert.downtime_display }}</td>
+                            <td class="small">
+                                {% if alert.is_acknowledged %}
+                                <span class="badge text-bg-primary">Ack: {{ alert.acknowledged_by.username|default:"Staff" }}</span>
+                                <div class="text-secondary">{{ alert.acknowledged_at|date:"Y-m-d H:i" }}</div>
+                                {% else %}
+                                <span class="badge text-bg-light border text-secondary">Unacknowledged</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <div class="d-inline-flex gap-1">
+                                    <a href="{% url 'monitoring:alert_detail' alert.pk %}" class="btn btn-outline-primary btn-sm">View</a>
+                                    {% if can_acknowledge and alert.status == 'ACTIVE' and not alert.is_acknowledged %}
+                                    <form method="post" action="{% url 'monitoring:alert_acknowledge' alert.pk %}" class="m-0">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm">Acknowledge</button>
+                                    </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if is_paginated %}
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 border-top bg-light">
+                <span class="small text-secondary">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                <nav aria-label="Alert history pagination">
+                    <ul class="pagination pagination-sm mb-0">
+                        {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if querystring_no_page %}{{ querystring_no_page }}&{% endif %}page={{ page_obj.previous_page_number }}">Previous</a>
+                        </li>
+                        {% else %}
+                        <li class="page-item disabled"><span class="page-link">Previous</span></li>
+                        {% endif %}
+                        {% for num in page_obj.paginator.page_range %}
+                            {% if num == page_obj.number %}
+                            <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+                            {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+                            <li class="page-item">
+                                <a class="page-link" href="?{% if querystring_no_page %}{{ querystring_no_page }}&{% endif %}page={{ num }}">{{ num }}</a>
+                            </li>
+                            {% endif %}
+                        {% endfor %}
+                        {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if querystring_no_page %}{{ querystring_no_page }}&{% endif %}page={{ page_obj.next_page_number }}">Next</a>
+                        </li>
+                        {% else %}
+                        <li class="page-item disabled"><span class="page-link">Next</span></li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+            {% endif %}
+            {% else %}
+            <div class="text-center py-5 text-secondary small">
+                {% if has_active_filters %}
+                No alerts match the current search or filter criteria.
+                {% else %}
+                No network availability alerts have been recorded yet.
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{{ site_hierarchy_data|json_script:"edl-site-hierarchy" }}
+{% endblock %}

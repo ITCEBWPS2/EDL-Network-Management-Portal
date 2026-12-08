@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Page Not Found (404) | EDL Network Management Portal{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page py-5">
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-12 col-md-8 col-lg-6">
+                <div class="edl-surface-card p-4 p-md-5 text-center">
+                    <span class="badge text-bg-secondary mb-3">HTTP 404 &middot; Not Found</span>
+                    <h1 class="h3 fw-bold mb-2">Requested Resource Not Found</h1>
+                    <p class="text-secondary mb-4">
+                        The page or record you requested could not be found or may have been removed.
+                    </p>
+                    <div class="d-flex justify-content-center gap-2">
+                        <a href="{% url 'core:home' %}" class="btn btn-primary fw-semibold px-4">Return to Main Menu</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

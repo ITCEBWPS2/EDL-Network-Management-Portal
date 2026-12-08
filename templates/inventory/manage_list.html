@@ -1,0 +1,279 @@
+{% extends "base.html" %}
+
+{% block title %}Network Inventory Management | EDL Network Management Portal{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page pb-5">
+    <div class="edl-search-header py-4 py-md-5 text-white">
+        <div class="container">
+            <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+                <div>
+                    <span class="edl-hero-eyebrow mb-2">Inventory Administration</span>
+                    <h1 class="h2 fw-bold mb-1">Network Inventory Management</h1>
+                    <p class="text-white-50 mb-0">
+                        View, filter, and maintain authorized EDL network circuits, CIDR allocations, and geographical site locations.
+                    </p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    {% if can_manage %}
+                    <a href="{% url 'inventory_manage:create' %}" class="btn btn-primary btn-sm px-3 fw-semibold">
+                        + Add Network Record
+                    </a>
+                    {% endif %}
+                    {% if can_import %}
+                    <a href="{% url 'inventory_manage:import_csv' %}" class="btn btn-outline-light btn-sm px-3">
+                        Import CSV
+                    </a>
+                    {% endif %}
+                    {% if can_export %}
+                    <a href="{% url 'inventory_manage:export_csv' %}{% if querystring_no_page %}?{{ querystring_no_page }}{% endif %}" class="btn btn-outline-light btn-sm px-3">
+                        Export CSV
+                    </a>
+                    <a href="{% url 'inventory_manage:audit_log' %}" class="btn btn-outline-light btn-sm px-3">
+                        Audit Log
+                    </a>
+                    {% endif %}
+                    <a href="{% url 'inventory:search' %}" class="btn btn-outline-light btn-sm px-3">
+                        IP Search
+                    </a>
+                    <a href="{% url 'locations:map' %}" class="btn btn-outline-light btn-sm px-3">
+                        Location Map
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container edl-search-container">
+        <div class="edl-surface-card p-4 mb-4">
+            <form method="get" action="{% url 'inventory_manage:list' %}">
+                <div class="row g-2 align-items-stretch mb-3">
+                    <div class="col-12 col-lg">
+                        <label for="{{ form.q.id_for_label }}" class="visually-hidden">Keyword or IP Search</label>
+                        {{ form.q }}
+                    </div>
+                    <div class="col-6 col-lg-auto d-grid">
+                        <button type="submit" class="btn edl-btn-primary btn-lg px-4">
+                            Filter
+                        </button>
+                    </div>
+                    <div class="col-6 col-lg-auto d-grid">
+                        <a href="{% url 'inventory_manage:list' %}" class="btn btn-outline-secondary btn-lg px-4">
+                            Clear
+                        </a>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-12 col-sm-6 col-lg">
+                        <label for="{{ form.division.id_for_label }}" class="form-label small fw-semibold text-secondary">Division</label>
+                        {{ form.division }}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg">
+                        <label for="{{ form.area_office.id_for_label }}" class="form-label small fw-semibold text-secondary">Area Office</label>
+                        {{ form.area_office }}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg">
+                        <label for="{{ form.district.id_for_label }}" class="form-label small fw-semibold text-secondary">District</label>
+                        {{ form.district }}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg">
+                        <label for="{{ form.provider.id_for_label }}" class="form-label small fw-semibold text-secondary">Provider</label>
+                        {{ form.provider }}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg">
+                        <label for="{{ form.connection_type.id_for_label }}" class="form-label small fw-semibold text-secondary">Connection Type</label>
+                        {{ form.connection_type }}
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        {% if search_result.error_message %}
+        <div class="alert alert-danger mb-4" role="alert">
+            {{ search_result.error_message }}
+        </div>
+        {% else %}
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div class="d-flex align-items-center gap-2">
+                <span class="fw-semibold text-dark">
+                    {{ search_result.total_count }} inventory record{{ search_result.total_count|pluralize }}
+                </span>
+                {% if not can_manage %}
+                <span class="badge text-bg-light border text-secondary">Read-Only Access</span>
+                {% endif %}
+            </div>
+            {% if page_obj.paginator.count %}
+            <div class="small text-secondary">
+                Showing {{ page_obj.start_index }}&ndash;{{ page_obj.end_index }} of {{ page_obj.paginator.count }}
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="edl-surface-card overflow-hidden mb-4">
+            {% if page_obj.object_list %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 edl-results-table">
+                    <thead class="edl-table-head">
+                        <tr>
+                            <th>Division / Area Office</th>
+                            <th>District / Site</th>
+                            <th>Circuit ID / Connection Number</th>
+                            <th>Provider &amp; Type</th>
+                            <th>IP Range / CIDR</th>
+                            <th>Gateway IP</th>
+                            <th>Coordinates</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for record in page_obj %}
+                        <tr>
+                            <td>
+                                <div class="fw-medium">{{ record.division }}</div>
+                                <div class="small text-secondary">{{ record.area_office }}</div>
+                            </td>
+                            <td>
+                                <a href="{% url 'inventory_manage:detail' record.pk %}" class="fw-semibold text-decoration-none edl-site-link">
+                                    {{ record.site_name }}
+                                </a>
+                                {% if record.is_sample %}
+                                <span class="badge rounded-pill text-bg-light border text-secondary ms-1">Sample</span>
+                                {% endif %}
+                                <div class="small text-secondary">{{ record.district }}</div>
+                            </td>
+                            <td>{{ record.connection_name }}</td>
+                            <td>
+                                <div>{{ record.provider }}</div>
+                                <span class="badge rounded-pill text-bg-light border text-dark">
+                                    {{ record.connection_type_label }}
+                                </span>
+                            </td>
+                            <td class="text-nowrap">
+                                <code class="edl-cidr-code">{{ record.ip_range }}</code>
+                            </td>
+                            <td class="text-nowrap">
+                                {% if record.gateway_ip %}
+                                <code>{{ record.gateway_ip }}</code>
+                                {% else %}
+                                <span class="text-muted">&mdash;</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-nowrap small">
+                                {% if record.site_location and record.site_location.has_coordinates %}
+                                <span class="badge text-bg-light border text-dark font-monospace">
+                                    {{ record.latitude }}, {{ record.longitude }}
+                                </span>
+                                {% else %}
+                                <span class="text-muted">Not mapped</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <div class="btn-group btn-group-sm" role="group" aria-label="Record actions">
+                                    <a href="{% url 'inventory_manage:detail' record.pk %}" class="btn btn-outline-primary">
+                                        View
+                                    </a>
+                                    {% if can_manage %}
+                                    <a href="{% url 'inventory_manage:update' record.pk %}" class="btn btn-outline-secondary">
+                                        Edit
+                                    </a>
+                                    {% endif %}
+                                    {% if can_delete %}
+                                    <a href="{% url 'inventory_manage:delete' record.pk %}" class="btn btn-outline-danger">
+                                        Delete
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if is_paginated %}
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 border-top bg-light">
+                <div class="small text-secondary">
+                    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                </div>
+                <nav aria-label="Inventory pagination">
+                    <ul class="pagination pagination-sm mb-0">
+                        {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if querystring_no_page %}{{ querystring_no_page }}&{% endif %}page={{ page_obj.previous_page_number }}">Previous</a>
+                        </li>
+                        {% else %}
+                        <li class="page-item disabled"><span class="page-link">Previous</span></li>
+                        {% endif %}
+
+                        {% for num in page_obj.paginator.page_range %}
+                            {% if num == page_obj.number %}
+                            <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+                            {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+                            <li class="page-item">
+                                <a class="page-link" href="?{% if querystring_no_page %}{{ querystring_no_page }}&{% endif %}page={{ num }}">{{ num }}</a>
+                            </li>
+                            {% endif %}
+                        {% endfor %}
+
+                        {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if querystring_no_page %}{{ querystring_no_page }}&{% endif %}page={{ page_obj.next_page_number }}">Next</a>
+                        </li>
+                        {% else %}
+                        <li class="page-item disabled"><span class="page-link">Next</span></li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+            {% endif %}
+            {% else %}
+            <div class="text-center py-5 px-3">
+                <h2 class="h5 fw-bold text-dark mb-2">No inventory records match the current filters</h2>
+                <p class="text-secondary small mb-3">Adjust your filters or add a new network record.</p>
+                <a href="{% url 'inventory_manage:list' %}" class="btn btn-outline-secondary btn-sm">Clear Filters</a>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if recent_audit_logs %}
+        <div class="edl-surface-card p-4">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h2 class="h6 fw-bold text-dark mb-0">Recent Inventory Audit Activity</h2>
+                <a href="{% url 'inventory_manage:audit_log' %}" class="small text-decoration-none fw-semibold">
+                    View Full Audit Log &rarr;
+                </a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0 small">
+                    <thead>
+                        <tr class="text-secondary">
+                            <th>Timestamp</th>
+                            <th>Action</th>
+                            <th>Record / Summary</th>
+                            <th>Performed By</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in recent_audit_logs %}
+                        <tr>
+                            <td class="text-nowrap text-secondary">{{ log.created_at|date:"Y-m-d H:i" }}</td>
+                            <td>
+                                <span class="badge text-bg-light border text-dark">{{ log.get_action_display }}</span>
+                            </td>
+                            <td class="fw-medium">{{ log.record_summary }}</td>
+                            <td>{{ log.username_snapshot }}</td>
+                            <td class="text-secondary">{{ log.details|default:"—" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</section>
+{{ site_hierarchy_data|json_script:"edl-site-hierarchy" }}
+{% endblock %}

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Inventory Audit Log | EDL Network Management Portal{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page py-4 py-md-5">
+    <div class="container">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb small mb-1">
+                        <li class="breadcrumb-item"><a href="{% url 'core:home' %}">Main Menu</a></li>
+                        <li class="breadcrumb-item"><a href="{% url 'inventory_manage:list' %}">Inventory</a></li>
+                        <li class="breadcrumb-item active" aria-current="page">Audit Log</li>
+                    </ol>
+                </nav>
+                <h1 class="h3 fw-bold text-dark mb-0">Inventory Audit Log</h1>
+            </div>
+            <a href="{% url 'inventory_manage:list' %}" class="btn btn-outline-secondary btn-sm px-3">
+                &larr; Back to Inventory
+            </a>
+        </div>
+
+        <div class="edl-surface-card overflow-hidden">
+            {% if page_obj.object_list %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 edl-results-table">
+                    <thead class="edl-table-head">
+                        <tr>
+                            <th>Date &amp; Time</th>
+                            <th>Action</th>
+                            <th>Record Summary</th>
+                            <th>User</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in page_obj %}
+                        <tr>
+                            <td class="text-nowrap text-secondary">{{ log.created_at|date:"Y-m-d H:i:s" }}</td>
+                            <td>
+                                <span class="badge text-bg-light border text-dark">{{ log.get_action_display }}</span>
+                            </td>
+                            <td class="fw-medium">{{ log.record_summary }}</td>
+                            <td class="fw-semibold">{{ log.username_snapshot }}</td>
+                            <td class="small text-secondary">{{ log.details|default:"—" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if page_obj.has_other_pages %}
+            <div class="d-flex justify-content-between align-items-center px-4 py-3 border-top bg-light">
+                <span class="small text-secondary">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                <div class="btn-group btn-group-sm">
+                    {% if page_obj.has_previous %}
+                    <a href="?page={{ page_obj.previous_page_number }}" class="btn btn-outline-secondary">Previous</a>
+                    {% endif %}
+                    {% if page_obj.has_next %}
+                    <a href="?page={{ page_obj.next_page_number }}" class="btn btn-outline-secondary">Next</a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+            {% else %}
+            <div class="text-center py-5 text-secondary">No inventory actions have been recorded yet.</div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}

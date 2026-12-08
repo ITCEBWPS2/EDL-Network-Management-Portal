@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}Main Menu | EDL Network Management Portal{% endblock %}
+
+{% block content %}
+<section class="edl-blurred-scene edl-blurred-scene--with-nav d-flex align-items-center py-5">
+    <div class="edl-scene-backdrop" aria-hidden="true"></div>
+    <div class="edl-scene-grid" aria-hidden="true"></div>
+
+    <div class="container edl-scene-content py-3">
+        <div class="text-center text-white mb-5">
+            <span class="edl-hero-eyebrow mb-3">
+                Electricity Distribution Operations
+            </span>
+            <h1 class="display-6 fw-bold mb-2">EDL Network Management Portal</h1>
+            <p class="text-white-50 mx-auto mb-0" style="max-width: 620px;">
+                Select a workspace module to search network inventory, monitor operational infrastructure, or review engineering reports.
+            </p>
+        </div>
+
+        <div class="row g-4 justify-content-center">
+            <div class="col-12 col-md-6 col-lg-4">
+                <a href="{% url 'inventory:search' %}" class="edl-menu-card">
+                    <div class="edl-menu-icon" aria-hidden="true">
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <path d="m21 21-4.3-4.3"></path>
+                        </svg>
+                    </div>
+                    <h2 class="edl-menu-card-title">Search</h2>
+                    <p class="edl-menu-card-desc">
+                        Locate matching CIDR networks from any IP address, inspect gateways and connection names, and browse sites by location.
+                    </p>
+                    <span class="edl-menu-card-cta">
+                        Open Search Module
+                        <span aria-hidden="true">&rarr;</span>
+                    </span>
+                </a>
+            </div>
+
+            <div class="col-12 col-md-6 col-lg-4">
+                <a href="{% url 'monitoring:dashboard' %}" class="edl-menu-card">
+                    <div class="edl-menu-icon" aria-hidden="true">
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
+                        </svg>
+                    </div>
+                    <h2 class="edl-menu-card-title">Monitor</h2>
+                    <p class="edl-menu-card-desc">
+                        Access Zabbix-integrated host telemetry, live availability status, active alerts, and regional network health views.
+                    </p>
+                    <span class="edl-menu-card-cta">
+                        Open Monitor Module
+                        <span aria-hidden="true">&rarr;</span>
+                    </span>
+                </a>
+            </div>
+
+            <div class="col-12 col-md-6 col-lg-4">
+                <a href="{% url 'reports:dashboard' %}" class="edl-menu-card">
+                    <div class="edl-menu-icon" aria-hidden="true">
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 3v18h18"></path>
+                            <path d="M18 17V9"></path>
+                            <path d="M13 17V5"></path>
+                            <path d="M8 17v-3"></path>
+                        </svg>
+                    </div>
+                    <h2 class="edl-menu-card-title">Reports</h2>
+                    <p class="edl-menu-card-desc">
+                        Generate subnet utilization summaries, location inventory audits, and operational reports for network engineering teams.
+                    </p>
+                    <span class="edl-menu-card-cta">
+                        Open Reports Module
+                        <span aria-hidden="true">&rarr;</span>
+                    </span>
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,39 @@
+# Caddy Reverse Proxy Configuration for EDL Network Management Portal (Windows)
+#
+# Recommended architecture: Cloudflare Tunnel (cloudflared) -> Caddy (127.0.0.1:8080) -> Waitress (127.0.0.1:8000)
+# Copy this file to C:\caddy\Caddyfile and adjust paths/hostnames as needed.
+# Do NOT expose C:\edl-portal directly as a file_server root; only expose staticfiles/ and media/.
+
+:8080 {
+	# Compress text/CSS/JS responses
+	encode zstd gzip
+
+	# Security headers (supplementing Django headers)
+	header {
+		-Server
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	# Serve collected static assets directly without touching Waitress
+	handle_path /static/* {
+		root * C:\edl-portal\staticfiles
+		file_server
+	}
+
+	# Serve media files read-only (if enabled in future)
+	handle_path /media/* {
+		root * C:\edl-portal\media
+		file_server
+	}
+
+	# Forward all dynamic Django requests to Waitress on localhost
+	# Cloudflare Tunnel terminates public HTTPS and sends X-Forwarded-Proto: https to Caddy.
+	handle {
+		reverse_proxy 127.0.0.1:8000 {
+			header_up Host {http.request.host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+}

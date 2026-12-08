@@ -1,0 +1,324 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Location Map | EDL Network Management Portal{% endblock %}
+
+{% block extra_head %}
+<link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+>
+{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page pb-5">
+    <div class="edl-search-header py-4 py-md-5 text-white">
+        <div class="container">
+            <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+                <div>
+                    <span class="edl-hero-eyebrow mb-2">{% if show_site_directory %}Geographical Site Directory{% else %}Geographical Site View{% endif %}</span>
+                    <h1 class="h2 fw-bold mb-1">Location Management &amp; Interactive Map</h1>
+                    <p class="text-white-50 mb-0">
+                        Explore mapped EDL substation and operational sites, inspect grouped connections, and filter by region.
+                    </p>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    {% if show_site_directory %}
+                    <div class="btn-group btn-group-sm" role="group" aria-label="View mode toggle">
+                        <button type="button" class="btn btn-light fw-semibold" data-view-mode="split">Split View</button>
+                        <button type="button" class="btn btn-outline-light" data-view-mode="map">Map View</button>
+                        <button type="button" class="btn btn-outline-light" data-view-mode="list">List View</button>
+                    </div>
+                    {% endif %}
+                    {% if can_edit %}
+                    <a href="{% url 'inventory_manage:list' %}" class="btn btn-outline-light btn-sm px-3">
+                        Inventory Console
+                    </a>
+                    {% endif %}
+                    <a href="{% url 'core:home' %}" class="btn btn-outline-light btn-sm px-3">
+                        &larr; Main Menu
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container edl-search-container">
+        <!-- Location Filters -->
+        <div class="edl-surface-card p-4 mb-4">
+            <form
+                method="get"
+                action="{% url 'locations:map' %}"
+                id="edlLocationFilterForm"
+                data-api-url="{% url 'locations:api_sites' %}"
+            >
+                <div class="row g-3 align-items-end">
+                    <div class="col-12 col-lg-4">
+                        <label for="{{ filter_form.q.id_for_label }}" class="form-label small fw-semibold text-secondary">
+                            Search Locations
+                        </label>
+                        {{ filter_form.q }}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-2">
+                        <label for="{{ filter_form.area_office.id_for_label }}" class="form-label small fw-semibold text-secondary">
+                            Area Office
+                        </label>
+                        {{ filter_form.area_office }}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-2">
+                        <label for="{{ filter_form.district.id_for_label }}" class="form-label small fw-semibold text-secondary">
+                            District
+                        </label>
+                        {{ filter_form.district }}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-2">
+                        <label for="{{ filter_form.site.id_for_label }}" class="form-label small fw-semibold text-secondary">
+                            Site
+                        </label>
+                        {{ filter_form.site }}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-2 d-flex gap-2">
+                        <button type="submit" class="btn edl-btn-primary flex-grow-1">Apply</button>
+                        <button type="button" id="edlClearLocationFilters" class="btn btn-outline-secondary">Clear</button>
+                    </div>
+                </div>
+            </form>
+
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top small">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="badge text-bg-primary">
+                        <span id="matchingSitesCount">{{ map_payload.total_sites }}</span> matching site{{ map_payload.total_sites|pluralize }}
+                    </span>
+                    <span class="badge text-bg-light border text-dark">
+                        <span id="mappedSitesCount">{{ map_payload.mapped_count }}</span> mapped on map
+                    </span>
+                    <span
+                        id="unmappedBadge"
+                        class="badge text-bg-warning {% if not map_payload.unmapped_count %}d-none{% endif %}"
+                    >
+                        <span id="unmappedSitesCount">{{ map_payload.unmapped_count }}</span> missing coordinates
+                    </span>
+                </div>
+                <div id="missingCoordsNotice" class="text-secondary {% if not map_payload.unmapped_count %}d-none{% endif %}">
+                    Sites without coordinates are excluded from map markers.
+                    {% if can_edit %}
+                    Authorized staff can add coordinates via Inventory Edit.
+                    {% else %}
+                    Contact a Network Engineer or Admin to add missing coordinates.
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Interactive Map Panel -->
+        <div id="edlLocationMapPanel" class="edl-surface-card overflow-hidden mb-4">
+            <div class="d-flex align-items-center justify-content-between px-4 py-3 border-bottom bg-light">
+                <h2 class="h6 fw-bold text-dark mb-0">Interactive Site Map</h2>
+                <span class="small text-secondary">OpenStreetMap &middot; Click a marker to inspect site connections</span>
+            </div>
+            <div class="position-relative">
+                <div id="edlLeafletMap" class="edl-leaflet-map"></div>
+                <div
+                    id="edlNoMappedSitesMsg"
+                    class="edl-map-empty-overlay {% if map_payload.mapped_count %}d-none{% endif %}"
+                >
+                    <div class="edl-surface-card p-4 text-center shadow" style="max-width: 420px;">
+                        <h3 class="h6 fw-bold text-dark mb-2">No mapped sites available</h3>
+                        <p class="small text-secondary mb-0">
+                            No matching sites currently have valid latitude and longitude coordinates.
+                            Adjust your filters or add coordinates to unmapped sites.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {% if show_site_directory %}
+        <!-- Location List View (Admin & Network Engineer only) -->
+        <div id="edlLocationListPanel" class="edl-surface-card overflow-hidden">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 border-bottom bg-light">
+                <h2 class="h6 fw-bold text-dark mb-0">Site Locations Directory</h2>
+                <span class="small text-secondary">Select a mapped site to zoom the map to its marker</span>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 edl-results-table">
+                    <thead class="edl-table-head">
+                        <tr>
+                            <th>Site Name</th>
+                            <th>Division</th>
+                            <th>Area Office</th>
+                            <th>District</th>
+                            <th>Address</th>
+                            <th>Connections</th>
+                            <th>Coordinates</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="edlLocationTableBody">
+                        {% for site in page_obj %}
+                        <tr
+                            class="{% if site.has_valid_coordinates %}edl-site-row{% endif %}"
+                            data-site-id="{{ site.id }}"
+                            {% if site.has_valid_coordinates %}data-lat="{{ site.latitude }}" data-lon="{{ site.longitude }}"{% endif %}
+                        >
+                            <td class="fw-semibold">
+                                <a href="{{ site.detail_url }}" class="text-decoration-none edl-site-link">
+                                    {{ site.site_name }}
+                                </a>
+                            </td>
+                            <td>{{ site.division }}</td>
+                            <td>{{ site.area_office }}</td>
+                            <td>{{ site.district }}</td>
+                            <td class="edl-address-col">{{ site.full_address|default:"—" }}</td>
+                            <td>
+                                <span class="badge rounded-pill text-bg-light border text-dark">
+                                    {{ site.connection_count }} connection{{ site.connection_count|pluralize }}
+                                </span>
+                            </td>
+                            <td class="text-nowrap small">
+                                {% if site.has_valid_coordinates %}
+                                <code class="text-dark">{{ site.coordinates_display }}</code>
+                                {% else %}
+                                <span class="badge text-bg-warning">Coordinates missing</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <div class="btn-group btn-group-sm" role="group">
+                                    {% if site.has_valid_coordinates %}
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline-primary"
+                                        data-zoom-site="{{ site.id }}"
+                                        data-lat="{{ site.latitude }}"
+                                        data-lon="{{ site.longitude }}"
+                                    >
+                                        Locate
+                                    </button>
+                                    {% endif %}
+                                    <a href="{{ site.detail_url }}" class="btn btn-outline-secondary">
+                                        Details
+                                    </a>
+                                    {% if not site.has_valid_coordinates and can_edit and site.edit_url %}
+                                    <a href="{{ site.edit_url }}" class="btn btn-outline-warning text-dark">
+                                        Add Coords
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" class="text-center py-5 text-secondary">
+                                No site locations match the current filter criteria.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if is_paginated %}
+            <div id="edlLocationPagination" class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 border-top bg-light">
+                <span class="small text-secondary">
+                    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                </span>
+                <nav aria-label="Site locations pagination">
+                    <ul class="pagination pagination-sm mb-0">
+                        {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if querystring_no_page %}{{ querystring_no_page }}&{% endif %}page={{ page_obj.previous_page_number }}">Previous</a>
+                        </li>
+                        {% else %}
+                        <li class="page-item disabled"><span class="page-link">Previous</span></li>
+                        {% endif %}
+                        {% for num in page_obj.paginator.page_range %}
+                            {% if num == page_obj.number %}
+                            <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+                            {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+                            <li class="page-item">
+                                <a class="page-link" href="?{% if querystring_no_page %}{{ querystring_no_page }}&{% endif %}page={{ num }}">{{ num }}</a>
+                            </li>
+                            {% endif %}
+                        {% endfor %}
+                        {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if querystring_no_page %}{{ querystring_no_page }}&{% endif %}page={{ page_obj.next_page_number }}">Next</a>
+                        </li>
+                        {% else %}
+                        <li class="page-item disabled"><span class="page-link">Next</span></li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- Sites with Missing Coordinates (Separate Actionable List) -->
+        <div id="edlMissingCoordsPanel" class="edl-surface-card overflow-hidden mt-4 {% if not map_payload.unmapped_sites %}d-none{% endif %}">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 border-bottom bg-warning-subtle">
+                <div>
+                    <h2 class="h6 fw-bold text-dark mb-0">
+                        Sites with Missing Coordinates (<span id="missingPanelCount">{{ map_payload.unmapped_count }}</span>)
+                    </h2>
+                    <p class="small text-secondary mb-0">
+                        These physical sites are excluded from the map until valid latitude and longitude coordinates are added.
+                    </p>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 edl-results-table">
+                    <thead>
+                        <tr class="text-secondary small">
+                            <th>Site Name</th>
+                            <th>Division / Area Office</th>
+                            <th>District</th>
+                            <th>Address</th>
+                            <th>Connections</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="edlMissingCoordsBody">
+                        {% for site in map_payload.unmapped_sites %}
+                        <tr>
+                            <td class="fw-semibold">
+                                <a href="{{ site.detail_url }}" class="text-decoration-none edl-site-link">{{ site.site_name }}</a>
+                            </td>
+                            <td>{{ site.division }} &mdash; {{ site.area_office }}</td>
+                            <td>{{ site.district }}</td>
+                            <td class="edl-address-col">{{ site.full_address|default:"—" }}</td>
+                            <td>{{ site.connection_count }} connection{{ site.connection_count|pluralize }}</td>
+                            <td class="text-end text-nowrap">
+                                {% if can_edit and site.edit_url %}
+                                <a href="{{ site.edit_url }}" class="btn btn-warning btn-sm fw-semibold">
+                                    Update Coordinates
+                                </a>
+                                {% else %}
+                                <a href="{{ site.detail_url }}" class="btn btn-outline-secondary btn-sm">
+                                    View Site
+                                </a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+{{ map_payload|json_script:"initial-map-data" }}
+{% endblock %}
+
+{% block extra_scripts %}
+<script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+></script>
+<script src="{% static 'js/location_map.js' %}"></script>
+{% endblock %}

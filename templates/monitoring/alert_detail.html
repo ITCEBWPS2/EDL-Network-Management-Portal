@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+
+{% block title %}Alert #{{ alert.pk }} | EDL Network Management Portal{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page py-4 py-md-5">
+    <div class="container">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb small mb-1">
+                        <li class="breadcrumb-item"><a href="{% url 'core:home' %}">Main Menu</a></li>
+                        <li class="breadcrumb-item"><a href="{% url 'monitoring:dashboard' %}">Monitor</a></li>
+                        <li class="breadcrumb-item"><a href="{% url 'monitoring:alert_history' %}">Alert History</a></li>
+                        <li class="breadcrumb-item active" aria-current="page">Alert #{{ alert.pk }}</li>
+                    </ol>
+                </nav>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <h1 class="h3 fw-bold text-dark mb-0">{{ alert.device_name }}</h1>
+                    <span class="badge edl-sev-badge edl-sev-badge--{{ alert.severity }}">{{ alert.get_severity_display }}</span>
+                    {% if alert.status == 'ACTIVE' %}
+                    <span class="badge text-bg-danger">Active</span>
+                    {% else %}
+                    <span class="badge text-bg-success">Resolved</span>
+                    {% endif %}
+                    {% if alert.is_acknowledged %}
+                    <span class="badge text-bg-primary">Acknowledged</span>
+                    {% endif %}
+                </div>
+            </div>
+            <a href="{% url 'monitoring:alert_history' %}" class="btn edl-btn-primary">
+                &larr; Back to Alert History
+            </a>
+        </div>
+
+        <div class="row g-4 mb-4">
+            <div class="col-12 col-lg-6">
+                <div class="edl-surface-card p-4 h-100">
+                    <h2 class="h5 fw-bold text-dark mb-3 pb-2 border-bottom">Alert Event Details</h2>
+                    <dl class="row mb-0 g-3">
+                        <dt class="col-sm-4 text-secondary small">Problem Description</dt>
+                        <dd class="col-sm-8 fw-semibold mb-0">{{ alert.problem_description }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Zabbix Event ID</dt>
+                        <dd class="col-sm-8 mb-0"><code>{{ alert.zabbix_event_id }}</code></dd>
+
+                        <dt class="col-sm-4 text-secondary small">Severity</dt>
+                        <dd class="col-sm-8 mb-0">{{ alert.get_severity_display }} ({{ alert.get_alert_category_display }})</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Status</dt>
+                        <dd class="col-sm-8 mb-0">{{ alert.get_status_display }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Detection Time</dt>
+                        <dd class="col-sm-8 mb-0">{{ alert.detected_at|date:"Y-m-d H:i:s" }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Recovery Time</dt>
+                        <dd class="col-sm-8 mb-0">
+                            {% if alert.resolved_at %}
+                            {{ alert.resolved_at|date:"Y-m-d H:i:s" }}
+                            {% else %}
+                            <span class="text-muted">Not resolved in Zabbix</span>
+                            {% endif %}
+                        </dd>
+
+                        <dt class="col-sm-4 text-secondary small">Downtime Duration</dt>
+                        <dd class="col-sm-8 fw-semibold mb-0">{{ alert.downtime_display }}</dd>
+                    </dl>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-6">
+                <div class="edl-surface-card p-4 h-100">
+                    <h2 class="h5 fw-bold text-dark mb-3 pb-2 border-bottom">Device &amp; Inventory Location</h2>
+                    <dl class="row mb-3 g-3">
+                        <dt class="col-sm-4 text-secondary small">Device / Router</dt>
+                        <dd class="col-sm-8 fw-semibold mb-0">
+                            {% if alert.zabbix_host %}
+                            <a href="{% url 'monitoring:host_detail' alert.zabbix_host.pk %}" class="text-decoration-none">
+                                {{ alert.device_name }}
+                            </a>
+                            {% else %}
+                            {{ alert.device_name }}
+                            {% endif %}
+                        </dd>
+
+                        <dt class="col-sm-4 text-secondary small">IP Address</dt>
+                        <dd class="col-sm-8 mb-0"><code>{{ alert.ip_address|default:"—" }}</code></dd>
+
+                        {% if alert.site_location %}
+                        <dt class="col-sm-4 text-secondary small">Division</dt>
+                        <dd class="col-sm-8 mb-0">{{ alert.site_location.division }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Area Office</dt>
+                        <dd class="col-sm-8 mb-0">{{ alert.site_location.area_office }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">District</dt>
+                        <dd class="col-sm-8 mb-0">{{ alert.site_location.district }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Site Name</dt>
+                        <dd class="col-sm-8 fw-semibold mb-0">
+                            <a href="{% url 'locations:detail' alert.site_location.pk %}" class="text-decoration-none">
+                                {{ alert.site_location.site_name }}
+                            </a>
+                        </dd>
+                        {% else %}
+                        <dt class="col-sm-4 text-secondary small">Physical Site</dt>
+                        <dd class="col-sm-8 text-muted mb-0">Unmapped Zabbix host (no inventory site linked)</dd>
+                        {% endif %}
+
+                        {% if alert.inventory_record %}
+                        <dt class="col-sm-4 text-secondary small">Circuit / Subnet</dt>
+                        <dd class="col-sm-8 mb-0">
+                            <a href="{% url 'inventory_manage:detail' alert.inventory_record.pk %}" class="text-decoration-none">
+                                {{ alert.inventory_record.connection_name }} (<code>{{ alert.inventory_record.ip_range }}</code>)
+                            </a>
+                        </dd>
+                        {% endif %}
+                    </dl>
+                </div>
+            </div>
+        </div>
+
+        <!-- Acknowledgement Panel -->
+        <div class="edl-surface-card p-4">
+            <h2 class="h5 fw-bold text-dark mb-3 pb-2 border-bottom">Acknowledgement</h2>
+            {% if alert.is_acknowledged %}
+            <div class="alert alert-info mb-0 small">
+                <strong>Acknowledged</strong> by <strong>{{ alert.acknowledged_by.username|default:"Staff" }}</strong>
+                at {{ alert.acknowledged_at|date:"Y-m-d H:i:s" }}.
+                {% if alert.acknowledgement_note %}
+                <div class="mt-1">Note: {{ alert.acknowledgement_note }}</div>
+                {% endif %}
+                <div class="text-secondary mt-1">
+                    Note: Portal acknowledgement records operator awareness only and does not resolve the Zabbix problem.
+                </div>
+            </div>
+            {% elif can_acknowledge %}
+            <form method="post" action="{% url 'monitoring:alert_acknowledge' alert.pk %}">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label for="id_acknowledgement_note" class="form-label small fw-semibold text-secondary">
+                        Acknowledgement Note (Optional)
+                    </label>
+                    <input
+                        type="text"
+                        name="acknowledgement_note"
+                        id="id_acknowledgement_note"
+                        maxlength="255"
+                        class="form-control"
+                        placeholder="e.g. Dispatched field team to check substation fiber link"
+                    >
+                </div>
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <span class="small text-secondary">
+                        Acknowledging does not close the Zabbix problem; recovery is recorded only when Zabbix resolves the event.
+                    </span>
+                    <button type="submit" class="btn edl-btn-primary px-4">
+                        Acknowledge Alert
+                    </button>
+                </div>
+            </form>
+            {% else %}
+            <p class="text-secondary small mb-0">
+                This alert has not been acknowledged yet. Only Admin and Network Engineer accounts can acknowledge alerts.
+            </p>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}

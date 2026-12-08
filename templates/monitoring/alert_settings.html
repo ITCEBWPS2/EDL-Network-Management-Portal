@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}Notification Settings | EDL Network Management Portal{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page py-4 py-md-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-12 col-lg-8">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+                    <div>
+                        <nav aria-label="breadcrumb">
+                            <ol class="breadcrumb small mb-1">
+                                <li class="breadcrumb-item"><a href="{% url 'core:home' %}">Main Menu</a></li>
+                                <li class="breadcrumb-item"><a href="{% url 'monitoring:dashboard' %}">Monitor</a></li>
+                                <li class="breadcrumb-item"><a href="{% url 'monitoring:alert_history' %}">Alert History</a></li>
+                                <li class="breadcrumb-item active" aria-current="page">Settings</li>
+                            </ol>
+                        </nav>
+                        <h1 class="h3 fw-bold text-dark mb-0">Alert Notification Settings</h1>
+                    </div>
+                    <a href="{% url 'monitoring:alert_history' %}" class="btn btn-outline-secondary">Back</a>
+                </div>
+
+                {% if form.non_field_errors %}
+                <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                {% endif %}
+
+                <form method="post" class="edl-surface-card p-4 p-md-5">
+                    {% csrf_token %}
+
+                    <div class="form-check form-switch mb-3">
+                        {{ form.auto_poll_enabled }}
+                        <label for="{{ form.auto_poll_enabled.id_for_label }}" class="form-check-label fw-semibold">
+                            {{ form.auto_poll_enabled.label }}
+                        </label>
+                        <div class="form-text">Server-side cooldown protects Zabbix from multiple open browser tabs.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.poll_interval_seconds.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                            {{ form.poll_interval_seconds.label }}
+                        </label>
+                        {{ form.poll_interval_seconds }}
+                        {% if form.poll_interval_seconds.errors %}
+                        <div class="invalid-feedback d-block">{{ form.poll_interval_seconds.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.critical_min_severity.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                            {{ form.critical_min_severity.label }}
+                        </label>
+                        {{ form.critical_min_severity }}
+                    </div>
+
+                    <div class="form-check form-switch mb-4">
+                        {{ form.default_sound_enabled }}
+                        <label for="{{ form.default_sound_enabled.id_for_label }}" class="form-check-label fw-semibold">
+                            {{ form.default_sound_enabled.label }}
+                        </label>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+                        <a href="{% url 'monitoring:alert_history' %}" class="btn btn-outline-secondary px-4">Cancel</a>
+                        <button type="submit" class="btn edl-btn-primary px-4">Save Settings</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

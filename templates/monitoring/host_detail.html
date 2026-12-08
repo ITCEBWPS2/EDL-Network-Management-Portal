@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+
+{% block title %}{{ host.display_name }} | Zabbix Host Detail{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page py-4 py-md-5">
+    <div class="container">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb small mb-1">
+                        <li class="breadcrumb-item"><a href="{% url 'core:home' %}">Main Menu</a></li>
+                        <li class="breadcrumb-item"><a href="{% url 'monitoring:dashboard' %}">Monitor</a></li>
+                        <li class="breadcrumb-item active" aria-current="page">{{ host.display_name }}</li>
+                    </ol>
+                </nav>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <h1 class="h3 fw-bold text-dark mb-0">{{ host.display_name }}</h1>
+                    {% if host.connectivity_status == 'CONNECTED' %}
+                    <span class="badge text-bg-success">Connected</span>
+                    {% elif host.connectivity_status == 'DISCONNECTED' %}
+                    <span class="badge text-bg-danger">Disconnected</span>
+                    {% else %}
+                    <span class="badge text-bg-secondary">Unknown</span>
+                    {% endif %}
+                    <span class="badge rounded-pill text-bg-light border text-dark">{{ host.get_device_type_display }}</span>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                {% if can_map %}
+                <a href="{% url 'monitoring:host_map' host.pk %}" class="btn btn-outline-primary">
+                    {% if mapping %}Update Site Mapping{% else %}Map to Inventory Site{% endif %}
+                </a>
+                {% endif %}
+                {% if can_unmap and mapping %}
+                <form method="post" action="{% url 'monitoring:host_unmap' host.pk %}" class="m-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger">Remove Mapping</button>
+                </form>
+                {% endif %}
+                <a href="{% url 'monitoring:dashboard' %}" class="btn edl-btn-primary">
+                    &larr; Back to Monitor
+                </a>
+            </div>
+        </div>
+
+        <div class="row g-4 mb-4">
+            <div class="col-12 col-lg-6">
+                <div class="edl-surface-card p-4 h-100">
+                    <h2 class="h5 fw-bold text-dark mb-3 pb-2 border-bottom">Zabbix Host Information</h2>
+                    <dl class="row mb-0 g-3">
+                        <dt class="col-sm-4 text-secondary small">Display Name</dt>
+                        <dd class="col-sm-8 fw-semibold mb-0">{{ host.display_name }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Host Code</dt>
+                        <dd class="col-sm-8 mb-0"><code>{{ host.host_code }}</code></dd>
+
+                        <dt class="col-sm-4 text-secondary small">Zabbix Host ID</dt>
+                        <dd class="col-sm-8 mb-0"><code>{{ host.zabbix_host_id }}</code></dd>
+
+                        <dt class="col-sm-4 text-secondary small">Primary Interface IP</dt>
+                        <dd class="col-sm-8 mb-0"><code>{{ host.primary_ip|default:"—" }}</code></dd>
+
+                        <dt class="col-sm-4 text-secondary small">Monitoring Status</dt>
+                        <dd class="col-sm-8 mb-0">{{ host.get_monitoring_status_display }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Device Type</dt>
+                        <dd class="col-sm-8 mb-0">
+                            <span class="fw-semibold">{{ host.get_device_type_display }}</span>
+                            {% if host.device_type_source %}
+                            <span class="small text-secondary ms-1">({{ host.device_type_source }})</span>
+                            {% endif %}
+                        </dd>
+
+                        <dt class="col-sm-4 text-secondary small">ICMP Connectivity</dt>
+                        <dd class="col-sm-8 mb-0">
+                            <span class="fw-semibold">{{ host.get_connectivity_status_display }}</span>
+                            {% if host.connectivity_source %}
+                            <span class="small text-secondary ms-1">({{ host.connectivity_source }})</span>
+                            {% endif %}
+                        </dd>
+
+                        <dt class="col-sm-4 text-secondary small">Last Check Time</dt>
+                        <dd class="col-sm-8 small text-secondary mb-0">
+                            {% if host.last_check_at %}{{ host.last_check_at|date:"Y-m-d H:i:s" }}{% else %}—{% endif %}
+                        </dd>
+
+                        <dt class="col-sm-4 text-secondary small">Zabbix Interface Status</dt>
+                        <dd class="col-sm-8 small mb-0">{{ host.get_availability_display }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Host Groups</dt>
+                        <dd class="col-sm-8 mb-0">{{ host.host_groups_display }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Host Tags</dt>
+                        <dd class="col-sm-8 small mb-0">{{ host.host_tags_display }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Zabbix Inventory Type</dt>
+                        <dd class="col-sm-8 small mb-0">{{ host.zabbix_inventory_type|default:"—" }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Interface Error</dt>
+                        <dd class="col-sm-8 text-danger small mb-0">{{ host.availability_error|default:"None" }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Last Synchronized</dt>
+                        <dd class="col-sm-8 small text-secondary mb-0">
+                            {% if host.last_synced_at %}{{ host.last_synced_at|date:"Y-m-d H:i:s" }}{% else %}—{% endif %}
+                        </dd>
+                    </dl>
+                    {% if can_assign_device_type %}
+                    <hr class="my-3">
+                    <form method="post" action="{% url 'monitoring:host_device_type' host.pk %}" class="d-flex flex-wrap align-items-end gap-2">
+                        {% csrf_token %}
+                        <div class="flex-grow-1">
+                            <label for="{{ device_type_form.device_type.id_for_label }}" class="form-label small fw-semibold text-secondary mb-1">
+                                Assign Device Type (Admin Only)
+                            </label>
+                            {{ device_type_form.device_type }}
+                        </div>
+                        <button type="submit" class="btn edl-btn-primary btn-sm px-3">Save Type</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-6">
+                <div class="edl-surface-card p-4 h-100">
+                    <h2 class="h5 fw-bold text-dark mb-3 pb-2 border-bottom">Mapped Inventory &amp; Physical Location</h2>
+                    {% if mapping and mapping.site_location %}
+                    <dl class="row mb-3 g-3">
+                        <dt class="col-sm-4 text-secondary small">Division</dt>
+                        <dd class="col-sm-8 fw-medium mb-0">{{ mapping.site_location.division }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Area Office</dt>
+                        <dd class="col-sm-8 fw-medium mb-0">{{ mapping.site_location.area_office }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">District</dt>
+                        <dd class="col-sm-8 fw-medium mb-0">{{ mapping.site_location.district }}</dd>
+
+                        <dt class="col-sm-4 text-secondary small">Site Name</dt>
+                        <dd class="col-sm-8 fw-semibold mb-0">
+                            <a href="{% url 'locations:detail' mapping.site_location.pk %}" class="text-decoration-none">
+                                {{ mapping.site_location.site_name }}
+                            </a>
+                        </dd>
+
+                        <dt class="col-sm-4 text-secondary small">Saved Coordinates</dt>
+                        <dd class="col-sm-8 mb-0">
+                            {% if mapping.site_location.has_coordinates %}
+                            <code>{{ mapping.site_location.coordinates_display }}</code>
+                            {% else %}
+                            <span class="text-muted">Not mapped</span>
+                            {% endif %}
+                        </dd>
+
+                        <dt class="col-sm-4 text-secondary small">Linked Circuit</dt>
+                        <dd class="col-sm-8 mb-0">
+                            {% if mapping.inventory_record %}
+                            <a href="{% url 'inventory_manage:detail' mapping.inventory_record.pk %}" class="text-decoration-none">
+                                {{ mapping.inventory_record.connection_name }} (<code>{{ mapping.inventory_record.ip_range }}</code>)
+                            </a>
+                            {% else %}
+                            <span class="text-muted">Site-level mapping</span>
+                            {% endif %}
+                        </dd>
+
+                        <dt class="col-sm-4 text-secondary small">Mapping Notes</dt>
+                        <dd class="col-sm-8 mb-0">{{ mapping.notes|default:"—" }}</dd>
+                    </dl>
+                    <a href="{% url 'locations:detail' mapping.site_location.pk %}" class="btn btn-outline-primary btn-sm">
+                        View Physical Site &amp; Map &rarr;
+                    </a>
+                    {% else %}
+                    <p class="text-secondary small mb-3">
+                        This Zabbix host is not yet mapped to a physical EDL inventory site. Physical location is only assigned via explicit mapping and is never guessed from the host IP.
+                    </p>
+                    {% if can_map %}
+                    <a href="{% url 'monitoring:host_map' host.pk %}" class="btn edl-btn-primary btn-sm">
+                        Map Host to Site
+                    </a>
+                    {% endif %}
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-12 col-lg-5">
+                <div class="edl-surface-card overflow-hidden">
+                    <div class="px-4 py-3 border-bottom bg-light">
+                        <h2 class="h6 fw-bold text-dark mb-0">Host Interfaces</h2>
+                    </div>
+                    {% if host.interfaces_json %}
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0 small">
+                            <thead class="edl-table-head">
+                                <tr>
+                                    <th>IP</th>
+                                    <th>DNS</th>
+                                    <th>Port</th>
+                                    <th>Main</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for iface in host.interfaces_json %}
+                                <tr>
+                                    <td><code>{{ iface.ip|default:"—" }}</code></td>
+                                    <td>{{ iface.dns|default:"—" }}</td>
+                                    <td>{{ iface.port|default:"—" }}</td>
+                                    <td>{% if iface.main %}Yes{% else %}No{% endif %}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="p-4 text-secondary small">No interface details reported.</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-7">
+                <div class="edl-surface-card overflow-hidden">
+                    <div class="px-4 py-3 border-bottom bg-light">
+                        <h2 class="h6 fw-bold text-dark mb-0">Active Problems ({{ problems|length }})</h2>
+                    </div>
+                    {% if problems %}
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0 small">
+                            <thead class="edl-table-head">
+                                <tr>
+                                    <th>Severity</th>
+                                    <th>Problem</th>
+                                    <th>Occurred At</th>
+                                    <th>Ack</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for prob in problems %}
+                                <tr>
+                                    <td><span class="badge edl-sev-badge edl-sev-badge--{{ prob.severity }}">{{ prob.get_severity_display }}</span></td>
+                                    <td class="fw-medium">{{ prob.name }}</td>
+                                    <td class="text-nowrap text-secondary">{{ prob.occurred_at|date:"Y-m-d H:i" }}</td>
+                                    <td>{% if prob.acknowledged %}Yes{% else %}No{% endif %}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="p-4 text-secondary small">No active problems on this host.</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

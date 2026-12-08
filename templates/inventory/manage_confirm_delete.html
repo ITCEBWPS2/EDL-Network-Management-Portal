@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Confirm Delete | EDL Network Management Portal{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page py-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-12 col-lg-7">
+                <div class="edl-surface-card p-4 p-md-5 border-danger">
+                    <span class="badge text-bg-danger mb-3">Permanent Deletion</span>
+                    <h1 class="h4 fw-bold text-dark mb-2">Delete Network Inventory Record?</h1>
+                    <p class="text-secondary mb-4">
+                        You are about to permanently delete the following record. This action will be recorded in the audit log and cannot be undone.
+                    </p>
+
+                    <div class="bg-light border rounded p-3 mb-4 small">
+                        <dl class="row mb-0 g-2">
+                            <dt class="col-sm-4 text-secondary">Site Name</dt>
+                            <dd class="col-sm-8 fw-semibold mb-0">{{ record.site_name }}</dd>
+
+                            <dt class="col-sm-4 text-secondary">Circuit ID / Connection Number</dt>
+                            <dd class="col-sm-8 mb-0">{{ record.connection_name }}</dd>
+
+                            <dt class="col-sm-4 text-secondary">Division / District</dt>
+                            <dd class="col-sm-8 mb-0">{{ record.division }} &mdash; {{ record.district }}</dd>
+
+                            <dt class="col-sm-4 text-secondary">IP Range / CIDR</dt>
+                            <dd class="col-sm-8 mb-0"><code>{{ record.ip_range }}</code></dd>
+
+                            <dt class="col-sm-4 text-secondary">Gateway IP</dt>
+                            <dd class="col-sm-8 mb-0"><code>{{ record.gateway_ip|default:"—" }}</code></dd>
+                        </dl>
+                    </div>
+
+                    <form method="post" class="d-flex justify-content-end gap-2">
+                        {% csrf_token %}
+                        <a href="{% url 'inventory_manage:detail' record.pk %}" class="btn btn-outline-secondary px-4">
+                            Cancel
+                        </a>
+                        <button type="submit" class="btn btn-danger px-4 fw-semibold">
+                            Confirm Permanent Delete
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

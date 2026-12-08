@@ -1,0 +1,328 @@
+{% extends "base.html" %}
+
+{% block title %}Network IP & Location Search | EDL Network Management Portal{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page pb-5">
+    <div class="edl-search-header py-4 py-md-5 text-white">
+        <div class="container">
+            <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+                <div>
+                    <span class="edl-hero-eyebrow mb-2">Inventory Lookup</span>
+                    <h1 class="h2 fw-bold mb-1">Network IP &amp; Location Search</h1>
+                    <p class="text-white-50 mb-0">
+                        Search authorized network allocations by IPv4/IPv6 address, CIDR subnet, site, division, gateway, or connection.
+                    </p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    {% if user.is_portal_admin or user.is_network_engineer %}
+                    <a href="{% url 'inventory_manage:list' %}" class="btn btn-primary btn-sm px-3 fw-semibold">
+                        Manage Inventory
+                    </a>
+                    {% endif %}
+                    <a href="{% url 'core:home' %}" class="btn btn-outline-light btn-sm px-3">
+                        &larr; Main Menu
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container edl-search-container">
+        <div class="edl-surface-card p-4 mb-4">
+            <form method="get" action="{% url 'inventory:search' %}" id="edlSearchForm">
+                <div class="mb-3">
+                    <span class="form-label fw-semibold small text-secondary d-block mb-2">Search By</span>
+                    <div class="d-flex flex-wrap gap-2" role="group" aria-label="Search type selection">
+                        {% for value, label in search_type_choices %}
+                        <input
+                            type="radio"
+                            class="btn-check"
+                            name="search_type"
+                            id="searchType_{{ value }}"
+                            value="{{ value }}"
+                            {% if search_type == value %}checked{% endif %}
+                        >
+                        <label class="btn btn-sm edl-type-pill" for="searchType_{{ value }}">
+                            {{ label }}
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="row g-2 align-items-stretch">
+                    <div class="col-12 col-lg">
+                        <label for="{{ form.q.id_for_label }}" class="visually-hidden">Search Query</label>
+                        {{ form.q }}
+                    </div>
+                    <div class="col-6 col-lg-auto d-grid">
+                        <button type="submit" class="btn edl-btn-primary btn-lg px-4">
+                            Search
+                        </button>
+                    </div>
+                    <div class="col-6 col-lg-auto d-grid">
+                        <a href="{% url 'inventory:search' %}" class="btn btn-outline-secondary btn-lg px-4">
+                            Clear
+                        </a>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-2">
+                    <div class="small text-secondary">
+                        Tip: Enter any individual IP (e.g. <code>10.238.0.25</code>) to automatically locate containing CIDR networks.
+                    </div>
+                    <button
+                        class="btn btn-link btn-sm text-decoration-none fw-semibold p-0"
+                        type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#advancedFiltersCollapse"
+                        aria-expanded="{% if has_advanced_filters %}true{% else %}false{% endif %}"
+                        aria-controls="advancedFiltersCollapse"
+                    >
+                        {% if has_advanced_filters %}Hide Advanced Filters{% else %}Show Advanced Filters{% endif %}
+                    </button>
+                </div>
+
+                <div class="collapse {% if has_advanced_filters %}show{% endif %} mt-3 pt-3 border-top" id="advancedFiltersCollapse">
+                    <div class="row g-3">
+                        <div class="col-12 col-sm-6 col-lg-4">
+                            <label for="{{ form.division.id_for_label }}" class="form-label small fw-semibold text-secondary">
+                                Division
+                            </label>
+                            {{ form.division }}
+                        </div>
+                        <div class="col-12 col-sm-6 col-lg-4">
+                            <label for="{{ form.area_office.id_for_label }}" class="form-label small fw-semibold text-secondary">
+                                Area Office
+                            </label>
+                            {{ form.area_office }}
+                        </div>
+                        <div class="col-12 col-sm-6 col-lg-4">
+                            <label for="{{ form.district.id_for_label }}" class="form-label small fw-semibold text-secondary">
+                                District
+                            </label>
+                            {{ form.district }}
+                        </div>
+                        <div class="col-12 col-sm-6 col-lg-4">
+                            <label for="{{ form.provider.id_for_label }}" class="form-label small fw-semibold text-secondary">
+                                ISP / Provider
+                            </label>
+                            {{ form.provider }}
+                        </div>
+                        <div class="col-12 col-sm-6 col-lg-4">
+                            <label for="{{ form.connection_type.id_for_label }}" class="form-label small fw-semibold text-secondary">
+                                Connection Type
+                            </label>
+                            {{ form.connection_type }}
+                        </div>
+                        <div class="col-12 col-sm-6 col-lg-4">
+                            <label for="{{ form.ip_version.id_for_label }}" class="form-label small fw-semibold text-secondary">
+                                IP Version
+                            </label>
+                            {{ form.ip_version }}
+                        </div>
+                    </div>
+                    <div class="mt-3 d-flex justify-content-end gap-2">
+                        <button type="submit" class="btn edl-btn-primary btn-sm px-3">
+                            Apply Filters
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        {% if search_result.error_message %}
+        <div class="alert alert-danger d-flex align-items-start gap-2 shadow-sm mb-4" role="alert">
+            <svg class="flex-shrink-0 mt-1" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <div>
+                <div class="fw-semibold">Invalid IP / CIDR Input</div>
+                <div class="small">{{ search_result.error_message }}</div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if not search_result.error_message %}
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="fw-semibold text-dark">
+                    {{ search_result.total_count }} record{{ search_result.total_count|pluralize }} found
+                </span>
+                {% if search_result.searched_ip %}
+                <span class="badge edl-ip-highlight">
+                    Matched IP: {{ search_result.searched_ip }}
+                </span>
+                {% if search_result.is_overlapping_match %}
+                <span class="badge text-bg-light border text-secondary">
+                    Multiple matching CIDRs &mdash; most specific shown first
+                </span>
+                {% endif %}
+                {% elif search_result.searched_cidr %}
+                <span class="badge edl-ip-highlight">
+                    Matched CIDR: {{ search_result.searched_cidr }}
+                </span>
+                {% endif %}
+            </div>
+            {% if page_obj.paginator.count %}
+            <div class="small text-secondary">
+                Showing {{ page_obj.start_index }}&ndash;{{ page_obj.end_index }} of {{ page_obj.paginator.count }}
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="edl-surface-card overflow-hidden">
+            {% if page_obj.object_list %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 edl-results-table">
+                    <thead class="edl-table-head">
+                        <tr>
+                            {% for col in sortable_columns %}
+                            <th scope="col" class="text-nowrap">
+                                <a href="{{ col.url_query }}" class="edl-sort-link">
+                                    <span>{{ col.label }}</span>
+                                    {% if col.is_active %}
+                                        <span aria-hidden="true">{% if col.is_desc %}&darr;{% else %}&uarr;{% endif %}</span>
+                                    {% endif %}
+                                </a>
+                            </th>
+                            {% endfor %}
+                            <th scope="col" class="text-end text-nowrap">Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for record in page_obj %}
+                        <tr class="{% if record.is_most_specific and search_result.is_overlapping_match %}edl-row-priority{% endif %}">
+                            <td>{{ record.division }}</td>
+                            <td>{{ record.area_office }}</td>
+                            <td>{{ record.district }}</td>
+                            <td>
+                                <a
+                                    href="{% url 'inventory:detail' record.pk %}{% if search_result.searched_ip %}?matched_ip={{ search_result.searched_ip|urlencode }}{% endif %}"
+                                    class="fw-semibold text-decoration-none edl-site-link"
+                                >
+                                    {{ record.site_name }}
+                                </a>
+                                {% if record.is_sample %}
+                                <span class="badge rounded-pill text-bg-light border text-secondary ms-1">Sample</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ record.connection_name }}</td>
+                            <td>{{ record.provider }}</td>
+                            <td>
+                                <span class="badge rounded-pill text-bg-light border text-dark">
+                                    {{ record.connection_type_label }}
+                                </span>
+                            </td>
+                            <td class="text-nowrap">
+                                <div class="d-flex flex-column align-items-start gap-1">
+                                    <code class="edl-cidr-code {% if record.matched_ip or record.matched_cidr %}edl-cidr-code--matched{% endif %}">
+                                        {{ record.ip_range }}
+                                    </code>
+                                    {% if record.matched_ip and record.subnet_matched %}
+                                    <span class="badge edl-ip-highlight">
+                                        Contains {{ record.matched_ip }}
+                                    </span>
+                                    {% endif %}
+                                    {% if record.is_most_specific and search_result.is_overlapping_match %}
+                                    <span class="badge text-bg-primary">Most Specific</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="text-nowrap">
+                                {% if record.gateway_ip %}
+                                    <code class="{% if record.gateway_matched %}edl-ip-highlight px-2 py-1 rounded{% else %}text-dark{% endif %}">
+                                        {{ record.gateway_ip }}
+                                    </code>
+                                {% else %}
+                                    <span class="text-muted">&mdash;</span>
+                                {% endif %}
+                            </td>
+                            <td class="edl-address-col">{{ record.address|default:"—" }}</td>
+                            <td class="text-end text-nowrap">
+                                <a
+                                    href="{% url 'inventory:detail' record.pk %}{% if search_result.searched_ip %}?matched_ip={{ search_result.searched_ip|urlencode }}{% endif %}"
+                                    class="btn btn-outline-primary btn-sm"
+                                >
+                                    View
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if is_paginated %}
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 border-top bg-light">
+                <div class="small text-secondary">
+                    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                </div>
+                <nav aria-label="Search results pagination">
+                    <ul class="pagination pagination-sm mb-0">
+                        {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if querystring_no_page %}{{ querystring_no_page }}&{% endif %}page={{ page_obj.previous_page_number }}">
+                                Previous
+                            </a>
+                        </li>
+                        {% else %}
+                        <li class="page-item disabled"><span class="page-link">Previous</span></li>
+                        {% endif %}
+
+                        {% for num in page_obj.paginator.page_range %}
+                            {% if num == page_obj.number %}
+                            <li class="page-item active" aria-current="page"><span class="page-link">{{ num }}</span></li>
+                            {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+                            <li class="page-item">
+                                <a class="page-link" href="?{% if querystring_no_page %}{{ querystring_no_page }}&{% endif %}page={{ num }}">
+                                    {{ num }}
+                                </a>
+                            </li>
+                            {% endif %}
+                        {% endfor %}
+
+                        {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if querystring_no_page %}{{ querystring_no_page }}&{% endif %}page={{ page_obj.next_page_number }}">
+                                Next
+                            </a>
+                        </li>
+                        {% else %}
+                        <li class="page-item disabled"><span class="page-link">Next</span></li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+            {% endif %}
+            {% else %}
+            <div class="text-center py-5 px-3">
+                <div class="mb-3 text-secondary">
+                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <path d="m21 21-4.3-4.3"></path>
+                    </svg>
+                </div>
+                <h2 class="h5 fw-bold text-dark mb-2">No matching network records found</h2>
+                <p class="text-secondary small mx-auto mb-3" style="max-width: 480px;">
+                    {% if search_result.has_query_or_filters %}
+                    No inventory entries matched your current search criteria. Try broadening your keywords, switching the search type to <strong>All</strong>, or clearing active filters.
+                    {% else %}
+                    No network inventory records are currently stored in the portal database.
+                    {% endif %}
+                </p>
+                {% if search_result.has_query_or_filters %}
+                <a href="{% url 'inventory:search' %}" class="btn edl-btn-primary btn-sm px-3">
+                    Reset Search &amp; Filters
+                </a>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</section>
+{{ site_hierarchy_data|json_script:"edl-site-hierarchy" }}
+{% endblock %}

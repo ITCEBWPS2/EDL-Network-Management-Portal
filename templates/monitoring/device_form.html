@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+
+{% block title %}{% if is_edit %}Edit Device{% else %}Register Device{% endif %} | Monitor | EDL Network Management Portal{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page py-4 py-md-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-12 col-lg-8">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+                    <div>
+                        <nav aria-label="breadcrumb">
+                            <ol class="breadcrumb small mb-1">
+                                <li class="breadcrumb-item"><a href="{% url 'core:home' %}">Main Menu</a></li>
+                                <li class="breadcrumb-item"><a href="{% url 'monitoring:dashboard' %}">Monitor</a></li>
+                                <li class="breadcrumb-item active" aria-current="page">
+                                    {% if is_edit %}Edit Registered Device{% else %}Register Network Device{% endif %}
+                                </li>
+                            </ol>
+                        </nav>
+                        <h1 class="h3 fw-bold text-dark mb-0">
+                            {% if is_edit %}Edit Device: {{ device.device_name }}{% else %}Register Verified Network Device{% endif %}
+                        </h1>
+                    </div>
+                    <a href="{% url 'monitoring:dashboard' %}#registered-devices" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+
+                {% if form.non_field_errors %}
+                <div class="alert alert-danger" role="alert">
+                    {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+
+                <form method="post" class="edl-surface-card p-4 p-md-5" novalidate>
+                    {% csrf_token %}
+                    <div class="row g-3">
+                        <div class="col-12 col-md-7">
+                            <label for="{{ form.device_name.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.device_name.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.device_name }}
+                            {% if form.device_name.errors %}
+                            <div class="invalid-feedback d-block">{{ form.device_name.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12 col-md-5">
+                            <label for="{{ form.device_type.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.device_type.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.device_type }}
+                            {% if form.device_type.errors %}
+                            <div class="invalid-feedback d-block">{{ form.device_type.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12">
+                            <div class="form-check">
+                                {{ form.is_unmanaged }}
+                                <label class="form-check-label fw-semibold small text-secondary" for="{{ form.is_unmanaged.id_for_label }}">
+                                    {{ form.is_unmanaged.label }}
+                                </label>
+                                <div class="form-text">Unmanaged switches remain <strong>Not Monitored</strong> in the Device Type Connectivity Breakdown unless linked to a monitored Zabbix host.</div>
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label for="{{ form.ip_address.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.ip_address.label }}
+                            </label>
+                            {{ form.ip_address }}
+                            <div class="form-text">Leave blank for unmanaged switches. Required for PCs unless linked to a Zabbix host with an IP.</div>
+                            {% if form.ip_address.errors %}
+                            <div class="invalid-feedback d-block">{{ form.ip_address.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label for="{{ form.site_location.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.site_location.label }}
+                            </label>
+                            {{ form.site_location }}
+                            {% if form.site_location.errors %}
+                            <div class="invalid-feedback d-block">{{ form.site_location.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label for="{{ form.inventory_record.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.inventory_record.label }}
+                            </label>
+                            {{ form.inventory_record }}
+                            {% if form.inventory_record.errors %}
+                            <div class="invalid-feedback d-block">{{ form.inventory_record.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label for="{{ form.zabbix_host.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.zabbix_host.label }}
+                            </label>
+                            {{ form.zabbix_host }}
+                            <div class="form-text">Optional: links to an existing Zabbix host so the device is never counted twice.</div>
+                            {% if form.zabbix_host.errors %}
+                            <div class="invalid-feedback d-block">{{ form.zabbix_host.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12">
+                            <label for="{{ form.description.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.description.label }}
+                            </label>
+                            {{ form.description }}
+                            {% if form.description.errors %}
+                            <div class="invalid-feedback d-block">{{ form.description.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 pt-3 mt-4 border-top">
+                        <a href="{% url 'monitoring:dashboard' %}#registered-devices" class="btn btn-outline-secondary px-4">Cancel</a>
+                        <button type="submit" class="btn edl-btn-primary px-4">
+                            {% if is_edit %}Save Changes{% else %}Register Device{% endif %}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}Portal Audit Logs | Administration | EDL Network Management Portal{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page pb-5">
+    <div class="edl-search-header py-4 py-md-5 text-white">
+        <div class="container">
+            <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+                <div>
+                    <span class="edl-hero-eyebrow mb-2">Administration &amp; Compliance</span>
+                    <h1 class="h2 fw-bold mb-1">Portal Audit Logs</h1>
+                    <p class="mb-0 small text-white-50">
+                        Security and operational audit trail for authentication, user administration, inventory changes, Zabbix settings, and exports.
+                    </p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{% url 'portal_admin:user_list' %}" class="btn btn-outline-light btn-sm px-3">
+                        User Management
+                    </a>
+                    <a href="{% url 'core:home' %}" class="btn btn-outline-light btn-sm px-3">
+                        &larr; Main Menu
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container edl-search-container">
+        <div class="edl-surface-card p-3 p-md-4 mb-4">
+            <form method="get" action="{% url 'portal_admin:audit_logs' %}" class="row g-3 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label for="{{ filter_form.q.id_for_label }}" class="form-label small fw-semibold text-secondary">Search</label>
+                    {{ filter_form.q }}
+                </div>
+                <div class="col-12 col-md-3">
+                    <label for="{{ filter_form.action.id_for_label }}" class="form-label small fw-semibold text-secondary">Action Type</label>
+                    {{ filter_form.action }}
+                </div>
+                <div class="col-6 col-md-2">
+                    <label for="{{ filter_form.date_from.id_for_label }}" class="form-label small fw-semibold text-secondary">From Date</label>
+                    {{ filter_form.date_from }}
+                </div>
+                <div class="col-6 col-md-2">
+                    <label for="{{ filter_form.date_to.id_for_label }}" class="form-label small fw-semibold text-secondary">To Date</label>
+                    {{ filter_form.date_to }}
+                </div>
+                <div class="col-12 col-md-1 d-grid">
+                    <button type="submit" class="btn btn-primary fw-semibold">Filter</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="edl-surface-card p-0 overflow-hidden">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">Timestamp</th>
+                            <th>Action</th>
+                            <th>Actor</th>
+                            <th>Target</th>
+                            <th>IP Address</th>
+                            <th class="pe-4">Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for entry in page_obj %}
+                        <tr>
+                            <td class="ps-4 text-nowrap text-secondary">
+                                {{ entry.created_at|date:"Y-m-d H:i:s" }}
+                            </td>
+                            <td class="text-nowrap">
+                                {% if entry.action == 'LOGIN_FAILED' %}
+                                <span class="badge text-bg-danger">{{ entry.get_action_display }}</span>
+                                {% elif entry.action == 'INVENTORY_DELETED' or entry.action == 'HOST_UNMAPPED' %}
+                                <span class="badge text-bg-warning text-dark">{{ entry.get_action_display }}</span>
+                                {% elif entry.action == 'REPORT_EXPORTED' or entry.action == 'INVENTORY_EXPORTED' %}
+                                <span class="badge text-bg-info text-dark">{{ entry.get_action_display }}</span>
+                                {% elif entry.action == 'LOGIN' or entry.action == 'LOGOUT' %}
+                                <span class="badge text-bg-secondary">{{ entry.get_action_display }}</span>
+                                {% else %}
+                                <span class="badge text-bg-primary">{{ entry.get_action_display }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="fw-semibold">{{ entry.actor_username }}</td>
+                            <td>{{ entry.target }}</td>
+                            <td class="text-nowrap font-monospace">{{ entry.ip_address|default:"—" }}</td>
+                            <td class="pe-4">{{ entry.details|default:"—" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-secondary">
+                                No audit log entries found for the selected criteria.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if is_paginated %}
+            <div class="d-flex justify-content-between align-items-center px-4 py-3 border-top bg-light">
+                <div class="small text-secondary">
+                    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} ({{ page_obj.paginator.count }} entries)
+                </div>
+                <nav aria-label="Audit logs pagination">
+                    <ul class="pagination pagination-sm mb-0">
+                        {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if querystring_no_page %}{{ querystring_no_page }}&{% endif %}page={{ page_obj.previous_page_number }}">Previous</a>
+                        </li>
+                        {% endif %}
+                        {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if querystring_no_page %}{{ querystring_no_page }}&{% endif %}page={{ page_obj.next_page_number }}">Next</a>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}

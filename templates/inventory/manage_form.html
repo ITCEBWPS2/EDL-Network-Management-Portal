@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+
+{% block title %}{{ page_title }} | EDL Network Management Portal{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page py-4 py-md-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-12 col-xl-10">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+                    <div>
+                        <nav aria-label="breadcrumb">
+                            <ol class="breadcrumb small mb-1">
+                                <li class="breadcrumb-item"><a href="{% url 'core:home' %}">Main Menu</a></li>
+                                <li class="breadcrumb-item"><a href="{% url 'inventory_manage:list' %}">Inventory</a></li>
+                                <li class="breadcrumb-item active" aria-current="page">{{ page_title }}</li>
+                            </ol>
+                        </nav>
+                        <h1 class="h3 fw-bold text-dark mb-0">{{ page_title }}</h1>
+                    </div>
+                    <a href="{% url 'inventory_manage:list' %}" class="btn btn-outline-secondary">
+                        Cancel
+                    </a>
+                </div>
+
+                {% if form.non_field_errors %}
+                <div class="alert alert-danger" role="alert">
+                    {% for error in form.non_field_errors %}
+                    <div>{{ error }}</div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <form method="post" novalidate class="edl-surface-card p-4 p-md-5">
+                    {% csrf_token %}
+
+                    <h2 class="h5 fw-bold text-dark mb-3 pb-2 border-bottom">Site Location Information</h2>
+                    <div class="row g-3 mb-4">
+                        <div class="col-12 col-md-4">
+                            <label for="{{ form.division.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.division.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.division }}
+                            {% if form.division.errors %}
+                            <div class="invalid-feedback d-block">{{ form.division.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12 col-md-4">
+                            <label for="{{ form.area_office.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.area_office.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.area_office }}
+                            {% if form.area_office.errors %}
+                            <div class="invalid-feedback d-block">{{ form.area_office.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12 col-md-4">
+                            <label for="{{ form.district.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.district.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.district }}
+                            {% if form.district.errors %}
+                            <div class="invalid-feedback d-block">{{ form.district.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label for="{{ form.site_name.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.site_name.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.site_name }}
+                            {% if form.site_name.errors %}
+                            <div class="invalid-feedback d-block">{{ form.site_name.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-6 col-md-3">
+                            <label for="{{ form.latitude.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.latitude.label }}
+                            </label>
+                            {{ form.latitude }}
+                            <div class="form-text">{{ form.latitude.help_text }}</div>
+                            {% if form.latitude.errors %}
+                            <div class="invalid-feedback d-block">{{ form.latitude.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-6 col-md-3">
+                            <label for="{{ form.longitude.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.longitude.label }}
+                            </label>
+                            {{ form.longitude }}
+                            <div class="form-text">{{ form.longitude.help_text }}</div>
+                            {% if form.longitude.errors %}
+                            <div class="invalid-feedback d-block">{{ form.longitude.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12">
+                            <label for="{{ form.address.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.address.label }}
+                            </label>
+                            {{ form.address }}
+                            {% if form.address.errors %}
+                            <div class="invalid-feedback d-block">{{ form.address.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <h2 class="h5 fw-bold text-dark mb-3 pb-2 border-bottom">Connection &amp; IP Addressing</h2>
+                    <div class="row g-3 mb-4">
+                        <div class="col-12 col-md-6">
+                            <label for="{{ form.connection_name.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.connection_name.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.connection_name }}
+                            {% if form.connection_name.errors %}
+                            <div class="invalid-feedback d-block">{{ form.connection_name.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12 col-md-3">
+                            <label for="{{ form.provider.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.provider.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.provider }}
+                            {% if form.provider.errors %}
+                            <div class="invalid-feedback d-block">{{ form.provider.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12 col-md-3">
+                            <label for="{{ form.connection_type.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.connection_type.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.connection_type }}
+                            {% if form.legacy_connection_type %}
+                            <div class="alert alert-warning py-2 px-2 mt-2 mb-0 small" role="status">
+                                Existing record currently uses legacy type <strong>{{ form.legacy_connection_type }}</strong>.
+                                Select one of the 6 standard options above before saving changes.
+                            </div>
+                            {% endif %}
+                            {% if form.connection_type.errors %}
+                            <div class="invalid-feedback d-block">{{ form.connection_type.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label for="{{ form.ip_range.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.ip_range.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.ip_range }}
+                            <div class="form-text">Validated with Python <code>ipaddress</code> (e.g. 10.238.0.0/24 or 2001:db8::/48).</div>
+                            {% if form.ip_range.errors %}
+                            <div class="invalid-feedback d-block">{{ form.ip_range.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label for="{{ form.gateway_ip.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.gateway_ip.label }}
+                            </label>
+                            {{ form.gateway_ip }}
+                            <div class="form-text">Optional IPv4/IPv6 gateway matching the subnet IP version.</div>
+                            {% if form.gateway_ip.errors %}
+                            <div class="invalid-feedback d-block">{{ form.gateway_ip.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12">
+                            <label for="{{ form.description.id_for_label }}" class="form-label fw-semibold small text-secondary">
+                                {{ form.description.label }}
+                            </label>
+                            {{ form.description }}
+                            {% if form.description.errors %}
+                            <div class="invalid-feedback d-block">{{ form.description.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap justify-content-end gap-2 pt-3 border-top">
+                        <a href="{% url 'inventory_manage:list' %}" class="btn btn-outline-secondary px-4">
+                            Cancel
+                        </a>
+                        <button type="submit" class="btn edl-btn-primary px-4">
+                            {% if is_edit %}Save Changes{% else %}Save Network Record{% endif %}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

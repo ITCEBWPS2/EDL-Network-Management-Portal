@@ -1,0 +1,855 @@
+{% extends "base.html" %}
+
+{% block title %}Monitor | EDL Network Management Portal{% endblock %}
+
+{% block content %}
+<section class="edl-surface-page pb-5">
+    <div class="edl-search-header py-4 text-white">
+        <div class="container">
+            <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+                <div>
+                    <span class="edl-hero-eyebrow mb-2">Zabbix JSON-RPC Monitoring</span>
+                    <h1 class="h2 fw-bold mb-1">Network Monitoring Overview</h1>
+                    <p class="small text-white-50 mb-0">
+                        Device classification via explicit Inventory Gateway IP, manual mapping, Zabbix tags, host groups, and inventory metadata; reachability derived from ICMP ping monitoring.
+                    </p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{% url 'monitoring:alert_history' %}" class="btn btn-outline-light btn-sm px-3">
+                        Alert &amp; Recovery History{% if active_alerts_count %} ({{ active_alerts_count }}){% endif %}
+                    </a>
+                    <a href="{% url 'core:home' %}" class="btn btn-outline-light btn-sm px-3">
+                        &larr; Main Menu
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container edl-search-container">
+        <!-- Zabbix Connection Status Strip -->
+        <div class="edl-surface-card p-3 p-md-4 mb-4">
+            <div class="d-flex flex-column flex-xl-row align-items-xl-center justify-content-between gap-3">
+                <div class="d-flex flex-column gap-1">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="small fw-semibold text-secondary text-uppercase">Zabbix Connection Status:</span>
+                        {% if latest_sync %}
+                            {% if latest_sync.status == 'CONNECTED' %}
+                            <span class="badge text-bg-success">Connected{% if latest_sync.api_version %} (v{{ latest_sync.api_version }}){% endif %}</span>
+                            {% elif latest_sync.status == 'AUTH_ERROR' %}
+                            <span class="badge text-bg-danger">Authentication Failed</span>
+                            {% elif latest_sync.status == 'UNAVAILABLE' %}
+                            <span class="badge text-bg-danger">Server Unavailable</span>
+                            {% elif latest_sync.status == 'CONFIG_ERROR' %}
+                            <span class="badge text-bg-warning">Not Configured / Invalid URL</span>
+                            {% else %}
+                            <span class="badge text-bg-danger">{{ latest_sync.get_status_display }}</span>
+                            {% endif %}
+                        {% elif is_configured %}
+                            <span class="badge text-bg-info">Configured &mdash; Not Synced Yet</span>
+                        {% else %}
+                            <span class="badge text-bg-warning">Not Configured</span>
+                        {% endif %}
+
+                        <span class="small text-secondary ms-md-2">
+                            Last Successful Sync:
+                            {% if last_successful_sync %}
+                            <strong class="text-dark">{{ last_successful_sync.synced_at|date:"Y-m-d H:i:s" }}</strong>
+                            {% else %}
+                            <strong>Never</strong>
+                            {% endif %}
+                        </span>
+                    </div>
+
+                    {% if is_stale_data %}
+                    <div class="small text-danger fw-medium mt-1">
+                        <strong>Last Sync Error ({{ latest_sync.get_status_display }}):</strong>
+                        {{ latest_sync.message }}
+                    </div>
+                    {% elif not is_configured and not latest_sync %}
+                    <div class="small text-secondary mt-1">
+                        Set <code>ZABBIX_API_URL</code> and <code>ZABBIX_API_TOKEN</code> in server environment variables (<code>.env</code>), then refresh.
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                    {% if can_refresh %}
+                    <form method="post" action="{% url 'monitoring:refresh' %}" class="m-0" id="edlZabbixRefreshForm">
+                        {% csrf_token %}
+                        <button type="submit" class="btn edl-btn-primary btn-sm px-3 fw-semibold d-inline-flex align-items-center gap-2" id="edlZabbixRefreshBtn">
+                            <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true" id="edlZabbixRefreshSpinner"></span>
+                            <span id="edlZabbixRefreshLabel">Refresh from Zabbix</span>
+                        </button>
+                    </form>
+                    {% endif %}
+
+                    {% if user.is_authenticated %}
+                        {% if zabbix_frontend_url %}
+                        <a
+                            href="{{ zabbix_frontend_url }}"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="btn btn-outline-primary btn-sm fw-semibold px-3 d-inline-flex align-items-center gap-2"
+                        >
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                                <polyline points="15 3 21 3 21 9"></polyline>
+                                <line x1="10" y1="14" x2="21" y2="3"></line>
+                            </svg>
+                            <span>Open Zabbix Dashboard</span>
+                        </a>
+                        {% elif zabbix_frontend_error %}
+                        <span class="badge text-bg-warning text-dark px-2 py-2">Frontend URL Invalid</span>
+                        {% else %}
+                        <span class="badge text-bg-warning text-dark px-2 py-2">Frontend URL Not Configured</span>
+                        {% endif %}
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if user.is_authenticated and not zabbix_frontend_url %}
+            <div class="small {% if zabbix_frontend_error %}text-danger{% else %}text-secondary{% endif %} mt-2">
+                {% if zabbix_frontend_error %}
+                {{ zabbix_frontend_error }}
+                {% else %}
+                Zabbix web interface URL is not configured. Set <code>ZABBIX_FRONTEND_URL</code> in server environment settings (<code>.env</code>) to enable quick launch.
+                {% endif %}
+            </div>
+            {% endif %}
+
+            {% if is_stale_data %}
+            <div class="alert alert-warning py-2 px-3 mt-3 mb-0 small d-flex align-items-start gap-2" role="alert">
+                <div>
+                    <strong>Cached / Stale Data Notice:</strong>
+                    Zabbix API is not currently reachable or synchronized cleanly. The metrics and devices below reflect the
+                    <strong>cached snapshot</strong> from
+                    {% if last_successful_sync %}
+                    <strong>{{ last_successful_sync.synced_at|date:"Y-m-d H:i:s" }}</strong>
+                    {% else %}
+                    the prior database state
+                    {% endif %}
+                    &mdash; not live telemetry.
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- 1. Device Summary Cards -->
+        <div class="mb-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div>
+                    <h2 class="h6 fw-bold text-dark text-uppercase mb-0">Device Summary</h2>
+                    <div class="small text-secondary">Verified registered physical assets and Zabbix-monitored hosts without duplicate counting</div>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    {% if device_type_counts.OTHER %}
+                    <a href="?device_type=OTHER#device-list" class="badge text-bg-light border text-secondary text-decoration-none px-3 py-2">
+                        {{ device_type_counts.OTHER }} unclassified Zabbix host{{ device_type_counts.OTHER|pluralize }} &rarr;
+                    </a>
+                    {% endif %}
+                    {% if disabled_hosts %}
+                    <a href="?monitoring_status=DISABLED#device-list" class="badge text-bg-light border text-secondary text-decoration-none px-3 py-2">
+                        {{ disabled_hosts }} disabled host{{ disabled_hosts|pluralize }} excluded &rarr;
+                    </a>
+                    {% endif %}
+                    {% if can_manage_devices %}
+                    <a href="{% url 'monitoring:device_create' %}" class="btn edl-btn-primary btn-sm px-3 fw-semibold">
+                        + Register Device
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 {% if can_manage_devices %}row-cols-xl-5{% else %}row-cols-xl-4{% endif %} g-3">
+                {% if can_manage_devices %}
+                <div class="col">
+                    <div class="edl-surface-card edl-kpi-card edl-kpi-other h-100">
+                        <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
+                            <span class="edl-kpi-label">Registered Devices</span>
+                            <span class="edl-kpi-icon" aria-hidden="true">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                                </svg>
+                            </span>
+                        </div>
+                        <div class="edl-kpi-value text-dark mb-1">
+                            <a href="#registered-devices" class="stretched-link text-decoration-none text-dark">{{ registered_total_devices }}</a>
+                        </div>
+                        <div class="small text-secondary">Registered physical assets</div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="col">
+                    <div class="edl-surface-card edl-kpi-card edl-kpi-total h-100">
+                        <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
+                            <span class="edl-kpi-label">Monitored Devices</span>
+                            <span class="edl-kpi-icon" aria-hidden="true">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="2" y="3" width="20" height="7" rx="1"></rect>
+                                    <rect x="2" y="14" width="20" height="7" rx="1"></rect>
+                                    <line x1="6" y1="6.5" x2="6.01" y2="6.5"></line>
+                                    <line x1="6" y1="17.5" x2="6.01" y2="17.5"></line>
+                                </svg>
+                            </span>
+                        </div>
+                        <div class="edl-kpi-value text-dark mb-1">
+                            <a href="?monitoring_status=ENABLED#device-list" class="stretched-link text-decoration-none text-dark">{{ total_monitored_devices }}</a>
+                        </div>
+                        <div class="small text-secondary">Active Zabbix hosts</div>
+                    </div>
+                </div>
+
+                <div class="col">
+                    <div class="edl-surface-card edl-kpi-card edl-kpi-router h-100">
+                        <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
+                            <span class="edl-kpi-label">Total Routers</span>
+                            <span class="edl-kpi-icon" aria-hidden="true">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="2" y="13" width="20" height="8" rx="2"></rect>
+                                    <path d="M6 13V8a6 6 0 0 1 12 0v5"></path>
+                                    <circle cx="8" cy="17" r="1"></circle>
+                                    <circle cx="12" cy="17" r="1"></circle>
+                                </svg>
+                            </span>
+                        </div>
+                        <div class="edl-kpi-value text-primary mb-1">
+                            <a href="?device_type=ROUTER#device-list" class="stretched-link text-decoration-none text-primary">{{ device_type_counts.ROUTER|default:0 }}</a>
+                        </div>
+                        <div class="small text-secondary">Verified routers</div>
+                    </div>
+                </div>
+
+                <div class="col">
+                    <div class="edl-surface-card edl-kpi-card edl-kpi-switch h-100">
+                        <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
+                            <span class="edl-kpi-label">Total Switches</span>
+                            <span class="edl-kpi-icon" aria-hidden="true">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="2" y="7" width="20" height="10" rx="2"></rect>
+                                    <line x1="6" y1="12" x2="6.01" y2="12"></line>
+                                    <line x1="10" y1="12" x2="10.01" y2="12"></line>
+                                    <line x1="14" y1="12" x2="14.01" y2="12"></line>
+                                    <line x1="18" y1="12" x2="18.01" y2="12"></line>
+                                </svg>
+                            </span>
+                        </div>
+                        <div class="edl-kpi-value text-info-emphasis mb-1">
+                            <a href="?device_type=SWITCH#device-list" class="stretched-link text-decoration-none text-info-emphasis">{{ device_type_counts.SWITCH|default:0 }}</a>
+                        </div>
+                        <div class="small text-secondary">Managed &amp; unmanaged switches</div>
+                    </div>
+                </div>
+
+                <div class="col">
+                    <div class="edl-surface-card edl-kpi-card edl-kpi-pc h-100">
+                        <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
+                            <span class="edl-kpi-label">Total PCs / Computers</span>
+                            <span class="edl-kpi-icon" aria-hidden="true">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="4" width="18" height="12" rx="2"></rect>
+                                    <line x1="8" y1="20" x2="16" y2="20"></line>
+                                    <line x1="12" y1="16" x2="12" y2="20"></line>
+                                </svg>
+                            </span>
+                        </div>
+                        <div class="edl-kpi-value text-dark mb-1">
+                            <a href="?device_type=PC#device-list" class="stretched-link text-decoration-none text-dark">{{ device_type_counts.PC|default:0 }}</a>
+                        </div>
+                        <div class="small text-secondary">Verified workstations &amp; PCs</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Network Connectivity Summary -->
+        <div class="edl-section-divider mb-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div>
+                    <h2 class="h6 fw-bold text-dark text-uppercase mb-0">Network Connectivity Summary</h2>
+                    <div class="small text-secondary">Actual ICMP ping reachability and active Zabbix trigger events</div>
+                </div>
+            </div>
+
+            <div class="row row-cols-1 row-cols-md-3 g-3 mb-3">
+                <div class="col">
+                    <div class="edl-surface-card edl-kpi-card edl-kpi-available h-100">
+                        <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
+                            <span class="edl-kpi-label">Connected Devices</span>
+                            <span class="edl-kpi-icon" aria-hidden="true">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                                </svg>
+                            </span>
+                        </div>
+                        <div class="edl-kpi-value text-success mb-1">
+                            <a href="?connectivity=CONNECTED#device-list" class="stretched-link text-decoration-none text-success">{{ connected_hosts }}</a>
+                        </div>
+                        <div class="small text-secondary">Valid icmpping = 1 result</div>
+                    </div>
+                </div>
+
+                <div class="col">
+                    <div class="edl-surface-card edl-kpi-card edl-kpi-unavailable h-100">
+                        <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
+                            <span class="edl-kpi-label">Disconnected Devices</span>
+                            <span class="edl-kpi-icon" aria-hidden="true">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <line x1="15" y1="9" x2="9" y2="15"></line>
+                                    <line x1="9" y1="9" x2="15" y2="15"></line>
+                                </svg>
+                            </span>
+                        </div>
+                        <div class="edl-kpi-value text-danger mb-1">
+                            <a href="?connectivity=DISCONNECTED#device-list" class="stretched-link text-decoration-none text-danger">{{ disconnected_hosts }}</a>
+                        </div>
+                        <div class="small text-secondary">ICMP check failed (icmpping = 0)</div>
+                    </div>
+                </div>
+
+                <div class="col">
+                    <div class="edl-surface-card edl-kpi-card edl-kpi-problem h-100">
+                        <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
+                            <span class="edl-kpi-label">Active Problems</span>
+                            <span class="edl-kpi-icon" aria-hidden="true">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                                </svg>
+                            </span>
+                        </div>
+                        <div class="edl-kpi-value text-warning-emphasis mb-1">
+                            <a href="#active-problems" class="stretched-link text-decoration-none text-warning-emphasis">{{ problem_count }}</a>
+                        </div>
+                        <div class="small text-secondary">Unique Zabbix problem events</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="edl-surface-card p-3 p-md-4">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <span class="small fw-semibold text-dark">ICMP Connectivity Distribution ({{ known_connectivity_total }} Checked Device{{ known_connectivity_total|pluralize }})</span>
+                    <div class="d-flex flex-wrap gap-3 small">
+                        <span><span class="edl-status-dot edl-status-dot--available"></span> Connected: <strong>{{ connected_hosts }}</strong></span>
+                        <span><span class="edl-status-dot edl-status-dot--unavailable"></span> Disconnected: <strong>{{ disconnected_hosts }}</strong></span>
+                    </div>
+                </div>
+                {% if known_connectivity_total %}
+                <div class="progress" style="height: 12px;" role="img" aria-label="ICMP connectivity distribution">
+                    <div class="progress-bar bg-success" style="width: {% widthratio connected_hosts known_connectivity_total 100 %}%"></div>
+                    <div class="progress-bar bg-danger" style="width: {% widthratio disconnected_hosts known_connectivity_total 100 %}%"></div>
+                </div>
+                {% else %}
+                <div class="small text-secondary">No verified ICMP connectivity check results synchronized yet.</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- 3. Device Type Connectivity Breakdown -->
+        <div class="edl-surface-card overflow-hidden mb-4" id="device-type-breakdown">
+            <div class="px-4 py-3 border-bottom bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                    <h2 class="h6 fw-bold text-dark mb-0">Device Type Connectivity Breakdown</h2>
+                    <div class="small text-secondary">Registered physical devices reconciled with valid Zabbix ICMP reachability</div>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 edl-results-table">
+                    <thead class="edl-table-head">
+                        <tr>
+                            <th>Device Type</th>
+                            <th class="text-center">Total Registered</th>
+                            <th class="text-center">Connected</th>
+                            <th class="text-center">Disconnected</th>
+                            <th class="text-center">Not Monitored</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in device_type_breakdown %}
+                        <tr>
+                            <td class="fw-semibold text-dark">{{ row.label }}</td>
+                            <td class="text-center">
+                                <span class="edl-count-pill text-bg-light border text-dark">{{ row.total_registered }}</span>
+                            </td>
+                            <td class="text-center">
+                                <a href="?device_type={{ row.code }}&connectivity=CONNECTED#device-list" class="edl-count-pill {% if row.connected %}text-bg-success{% else %}text-bg-light border text-secondary{% endif %}">
+                                    {{ row.connected }}
+                                </a>
+                            </td>
+                            <td class="text-center">
+                                <a href="?device_type={{ row.code }}&connectivity=DISCONNECTED#device-list" class="edl-count-pill {% if row.disconnected %}text-bg-danger{% else %}text-bg-light border text-secondary{% endif %}">
+                                    {{ row.disconnected }}
+                                </a>
+                            </td>
+                            <td class="text-center">
+                                <span class="edl-count-pill text-bg-light border text-secondary">{{ row.not_monitored }}</span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td>Total (Registered Devices)</td>
+                            <td class="text-center">
+                                <span class="edl-count-pill text-bg-dark text-white">{{ registered_total_devices }}</span>
+                            </td>
+                            <td class="text-center">
+                                <span class="edl-count-pill {% if registered_connected_total %}text-bg-success{% else %}text-bg-light border text-secondary{% endif %}">{{ registered_connected_total }}</span>
+                            </td>
+                            <td class="text-center">
+                                <span class="edl-count-pill {% if registered_disconnected_total %}text-bg-danger{% else %}text-bg-light border text-secondary{% endif %}">{{ registered_disconnected_total }}</span>
+                            </td>
+                            <td class="text-center">
+                                <span class="edl-count-pill text-bg-light border text-secondary">{{ registered_not_monitored_total }}</span>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <!-- 4. Active Network Problems -->
+        <div class="edl-surface-card overflow-hidden mb-4" id="active-problems">
+            <div class="px-4 py-3 border-bottom bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                    <h2 class="h6 fw-bold text-dark mb-0">Active Network Problems ({{ problem_count }})</h2>
+                    <div class="small text-secondary">Unique active Zabbix problem events ordered by severity and detection time</div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <a href="{% url 'monitoring:alert_history' %}" class="btn btn-outline-secondary btn-sm">
+                        View Alert &amp; Recovery History
+                    </a>
+                </div>
+            </div>
+            {% if problems_page_obj.object_list %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 edl-results-table">
+                    <thead class="edl-table-head">
+                        <tr>
+                            <th>Severity</th>
+                            <th>Problem Description</th>
+                            <th>Host / Device Name</th>
+                            <th>Device Type</th>
+                            <th>IP Address</th>
+                            <th>Area Office</th>
+                            <th>Detection Time</th>
+                            <th>Acknowledgement</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for prob in problems_page_obj %}
+                        <tr>
+                            <td class="text-nowrap">
+                                <span class="badge edl-sev-badge edl-sev-badge--{{ prob.severity }}">
+                                    {{ prob.get_severity_display }}
+                                </span>
+                            </td>
+                            <td class="fw-medium">
+                                {{ prob.name }}
+                                {% if prob.portal_alert_id %}
+                                <a href="{% url 'monitoring:alert_detail' prob.portal_alert_id %}" class="small ms-1 text-decoration-none">
+                                    (Alert Details)
+                                </a>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="{% url 'monitoring:host_detail' prob.zabbix_host.pk %}" class="fw-semibold text-decoration-none edl-site-link">
+                                    {{ prob.zabbix_host.display_name }}
+                                </a>
+                            </td>
+                            <td class="text-nowrap">
+                                <span class="badge rounded-pill text-bg-light border text-dark">
+                                    {{ prob.zabbix_host.get_device_type_display }}
+                                </span>
+                            </td>
+                            <td class="text-nowrap">
+                                {% if prob.zabbix_host.primary_ip %}
+                                <code>{{ prob.zabbix_host.primary_ip }}</code>
+                                {% else %}
+                                <span class="text-muted">&mdash;</span>
+                                {% endif %}
+                            </td>
+                            <td class="small">
+                                {% if prob.zabbix_host.mapped_site %}
+                                <a href="{% url 'locations:detail' prob.zabbix_host.mapped_site.pk %}" class="text-decoration-none fw-medium">
+                                    {{ prob.zabbix_host.mapped_site.area_office }}
+                                </a>
+                                <div class="text-secondary">{{ prob.zabbix_host.mapped_site.site_name }}</div>
+                                {% else %}
+                                <span class="text-muted">Unmapped</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-nowrap small text-secondary">{{ prob.occurred_at|date:"Y-m-d H:i:s" }}</td>
+                            <td class="text-nowrap">
+                                {% if prob.acknowledged %}
+                                <span class="badge text-bg-light border text-success">Acknowledged</span>
+                                {% else %}
+                                <span class="badge text-bg-light border text-secondary">Unacknowledged</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if problems_is_paginated %}
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 border-top bg-light">
+                <span class="small text-secondary">
+                    Showing {{ problems_page_obj.start_index }}&ndash;{{ problems_page_obj.end_index }} of {{ problems_page_obj.paginator.count }} active problems
+                </span>
+                <nav aria-label="Active problems pagination">
+                    <ul class="pagination pagination-sm mb-0">
+                        {% if problems_page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if querystring_no_ppage %}{{ querystring_no_ppage }}&{% endif %}p_page={{ problems_page_obj.previous_page_number }}#active-problems">Previous</a>
+                        </li>
+                        {% else %}
+                        <li class="page-item disabled"><span class="page-link">Previous</span></li>
+                        {% endif %}
+                        <li class="page-item disabled"><span class="page-link">Page {{ problems_page_obj.number }} / {{ problems_page_obj.paginator.num_pages }}</span></li>
+                        {% if problems_page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if querystring_no_ppage %}{{ querystring_no_ppage }}&{% endif %}p_page={{ problems_page_obj.next_page_number }}#active-problems">Next</a>
+                        </li>
+                        {% else %}
+                        <li class="page-item disabled"><span class="page-link">Next</span></li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+            {% endif %}
+            {% else %}
+            <div class="p-4 text-center text-secondary small">
+                No active Zabbix problems reported.
+            </div>
+            {% endif %}
+        </div>
+
+        {% if can_manage_devices %}
+        {# Section 5: Registered Device Inventory (Admin Only) #}
+        <div class="edl-surface-card overflow-hidden mb-4" id="registered-devices">
+            <div class="px-4 py-3 border-bottom bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                    <h2 class="h6 fw-bold text-dark mb-0">Registered Device Inventory ({{ registered_total_devices }})</h2>
+                    <div class="small text-secondary">Explicitly registered routers, managed/unmanaged switches, PCs, and other devices linked with live Zabbix telemetry when monitored</div>
+                </div>
+                <a href="{% url 'monitoring:device_create' %}" class="btn edl-btn-primary btn-sm px-3 fw-semibold">
+                    + Register Device
+                </a>
+            </div>
+            {% if registered_devices %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 edl-results-table">
+                    <thead class="edl-table-head">
+                        <tr>
+                            <th>Device Name</th>
+                            <th>Type</th>
+                            <th>IP Address</th>
+                            <th>Site / Area Office</th>
+                            <th>Circuit ID</th>
+                            <th>Monitoring / Connectivity</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for dev in registered_devices %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold text-dark">{{ dev.device_name }}</div>
+                                {% if dev.description %}
+                                <div class="small text-secondary">{{ dev.description|truncatechars:60 }}</div>
+                                {% endif %}
+                            </td>
+                            <td class="text-nowrap">
+                                <span class="badge rounded-pill text-bg-light border text-dark">{{ dev.get_device_type_display }}</span>
+                                {% if dev.is_unmanaged %}
+                                <span class="badge rounded-pill text-bg-secondary ms-1">Unmanaged</span>
+                                {% elif dev.device_type == 'SWITCH' %}
+                                <span class="badge rounded-pill text-bg-light border text-secondary ms-1">Managed</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-nowrap">
+                                {% if dev.ip_address %}
+                                <code>{{ dev.ip_address }}</code>
+                                {% else %}
+                                <span class="badge text-bg-light border text-secondary">Unmanaged / No IP</span>
+                                {% endif %}
+                            </td>
+                            <td class="small">
+                                {% if dev.site_location %}
+                                <a href="{% url 'locations:detail' dev.site_location.pk %}" class="fw-semibold text-decoration-none">
+                                    {{ dev.site_location.site_name }}
+                                </a>
+                                <div class="text-secondary">{{ dev.site_location.area_office }}</div>
+                                {% else %}
+                                <span class="text-muted">&mdash;</span>
+                                {% endif %}
+                            </td>
+                            <td class="small">
+                                {% if dev.inventory_record %}
+                                <span class="fw-medium">{{ dev.inventory_record.connection_name }}</span>
+                                {% else %}
+                                <span class="text-muted">&mdash;</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-nowrap">
+                                <span class="badge text-bg-{{ dev.monitoring_badge.1 }}">{{ dev.monitoring_badge.0 }}</span>
+                                {% if dev.linked_host %}
+                                <div class="small text-secondary mt-1">
+                                    <a href="{% url 'monitoring:host_detail' dev.linked_host.pk %}" class="text-decoration-none">
+                                        {{ dev.linked_host.display_name }}
+                                    </a>
+                                </div>
+                                {% endif %}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{% url 'monitoring:device_edit' dev.pk %}" class="btn btn-outline-secondary">Edit</a>
+                                    <a href="{% url 'monitoring:device_delete' dev.pk %}" class="btn btn-outline-danger">Delete</a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="p-4 text-center text-secondary small">
+                No physical devices registered yet.
+                Use <a href="{% url 'monitoring:device_create' %}" class="fw-semibold text-decoration-none">Register Device</a> to add routers, managed/unmanaged switches, PCs, or other devices.
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- 6. Searchable & Filterable Device List -->
+        <div class="edl-surface-card p-4 mb-4" id="device-list">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <h2 class="h6 fw-bold text-dark mb-0">Filter Monitored Devices</h2>
+                {% if has_active_filters %}
+                <a href="{% url 'monitoring:dashboard' %}#device-list" class="small text-decoration-none">Reset All Filters</a>
+                {% endif %}
+            </div>
+            <form method="get" action="{% url 'monitoring:dashboard' %}#device-list">
+                <div class="row g-2 align-items-stretch mb-3">
+                    <div class="col-12 col-lg">
+                        <label for="{{ filter_form.q.id_for_label }}" class="visually-hidden">Search Monitored Devices</label>
+                        {{ filter_form.q }}
+                    </div>
+                    <div class="col-6 col-lg-auto d-grid">
+                        <button type="submit" class="btn edl-btn-primary px-4">Filter Devices</button>
+                    </div>
+                    <div class="col-6 col-lg-auto d-grid">
+                        <a href="{% url 'monitoring:dashboard' %}#device-list" class="btn btn-outline-secondary px-4">Clear</a>
+                    </div>
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-sm-6 col-lg">
+                        <label for="{{ filter_form.device_type.id_for_label }}" class="form-label small fw-semibold text-secondary">Device Type</label>
+                        {{ filter_form.device_type }}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg">
+                        <label for="{{ filter_form.area_office.id_for_label }}" class="form-label small fw-semibold text-secondary">Area Office</label>
+                        {{ filter_form.area_office }}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg">
+                        <label for="{{ filter_form.connectivity.id_for_label }}" class="form-label small fw-semibold text-secondary">Connectivity Status</label>
+                        {{ filter_form.connectivity }}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg">
+                        <label for="{{ filter_form.problem_severity.id_for_label }}" class="form-label small fw-semibold text-secondary">Problem Severity</label>
+                        {{ filter_form.problem_severity }}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg">
+                        <label for="{{ filter_form.monitoring_status.id_for_label }}" class="form-label small fw-semibold text-secondary">Host State</label>
+                        {{ filter_form.monitoring_status }}
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <div class="edl-surface-card overflow-hidden">
+            <div class="px-4 py-3 border-bottom bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <h2 class="h6 fw-bold text-dark mb-0">Device List ({{ page_obj.paginator.count }})</h2>
+                {% if page_obj.paginator.count %}
+                <span class="small text-secondary">
+                    Showing {{ page_obj.start_index }}&ndash;{{ page_obj.end_index }} of {{ page_obj.paginator.count }}
+                </span>
+                {% endif %}
+            </div>
+
+            {% if page_obj.object_list %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 edl-results-table">
+                    <thead class="edl-table-head">
+                        <tr>
+                            <th>Device Name</th>
+                            <th>IP Address</th>
+                            <th>Device Type</th>
+                            <th>Area Office</th>
+                            <th>Connectivity Status</th>
+                            <th>Last Check / Data Time</th>
+                            <th>Active Problems</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for host in page_obj %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'monitoring:host_detail' host.pk %}" class="fw-semibold text-decoration-none edl-site-link">
+                                    {{ host.display_name }}
+                                </a>
+                                {% if host.monitoring_status == 'DISABLED' %}
+                                <span class="badge text-bg-dark ms-1">Disabled</span>
+                                {% endif %}
+                                <div class="small text-secondary">{{ host.host_code }}</div>
+                            </td>
+                            <td class="text-nowrap">
+                                {% if host.primary_ip %}
+                                <code>{{ host.primary_ip }}</code>
+                                {% else %}
+                                <span class="text-muted">&mdash;</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-nowrap">
+                                {% if host.device_type == 'ROUTER' %}
+                                <span class="badge text-bg-primary">{{ host.get_device_type_display }}</span>
+                                {% elif host.device_type == 'SWITCH' %}
+                                <span class="badge text-bg-info text-dark">{{ host.get_device_type_display }}</span>
+                                {% elif host.device_type == 'PC' %}
+                                <span class="badge text-bg-dark">{{ host.get_device_type_display }}</span>
+                                {% else %}
+                                <span class="badge text-bg-light border text-secondary">{{ host.get_device_type_display }}</span>
+                                {% endif %}
+                                {% if host.device_type_source %}
+                                <div class="small text-secondary mt-1">{{ host.device_type_source }}</div>
+                                {% endif %}
+                            </td>
+                            <td class="small">
+                                {% if host.mapped_site %}
+                                <a href="{% url 'locations:detail' host.mapped_site.pk %}" class="fw-semibold text-decoration-none">
+                                    {{ host.mapped_site.area_office }}
+                                </a>
+                                <div class="text-secondary">{{ host.mapped_site.site_name }}</div>
+                                {% else %}
+                                <span class="badge text-bg-light border text-secondary">Unmapped</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-nowrap">
+                                {% if host.connectivity_status == 'CONNECTED' %}
+                                <span class="badge text-bg-success">Connected</span>
+                                {% elif host.connectivity_status == 'DISCONNECTED' %}
+                                <span class="badge text-bg-danger">Disconnected</span>
+                                {% else %}
+                                <span class="badge text-bg-secondary">Unknown</span>
+                                {% endif %}
+                                {% if host.connectivity_source %}
+                                <div class="small text-secondary mt-1">{{ host.connectivity_source }}</div>
+                                {% endif %}
+                            </td>
+                            <td class="text-nowrap small text-secondary">
+                                {% if host.last_check_at %}
+                                {{ host.last_check_at|date:"Y-m-d H:i:s" }}
+                                {% else %}
+                                <span>&mdash;</span>
+                                {% endif %}
+                            </td>
+                            <td class="small">
+                                {% if host.active_problem_count %}
+                                <span class="badge edl-sev-badge edl-sev-badge--{{ host.latest_problem_severity|default:0 }} me-1">
+                                    {{ host.active_problem_count }}
+                                </span>
+                                <span>{{ host.latest_problem_summary|truncatechars:55 }}</span>
+                                {% else %}
+                                <span class="text-success">None</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{% url 'monitoring:host_detail' host.pk %}" class="btn btn-outline-primary">
+                                        Details
+                                    </a>
+                                    {% if can_map %}
+                                    <a href="{% url 'monitoring:host_map' host.pk %}" class="btn btn-outline-secondary">
+                                        {% if host.mapped_site %}Edit Map{% elif can_assign_device_type %}Map / Classify{% else %}Map Site{% endif %}
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if is_paginated %}
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 border-top bg-light">
+                <span class="small text-secondary">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                <nav aria-label="Monitored devices pagination">
+                    <ul class="pagination pagination-sm mb-0">
+                        {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if querystring_no_page %}{{ querystring_no_page }}&{% endif %}page={{ page_obj.previous_page_number }}#device-list">Previous</a>
+                        </li>
+                        {% else %}
+                        <li class="page-item disabled"><span class="page-link">Previous</span></li>
+                        {% endif %}
+                        {% for num in page_obj.paginator.page_range %}
+                            {% if num == page_obj.number %}
+                            <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+                            {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+                            <li class="page-item">
+                                <a class="page-link" href="?{% if querystring_no_page %}{{ querystring_no_page }}&{% endif %}page={{ num }}#device-list">{{ num }}</a>
+                            </li>
+                            {% endif %}
+                        {% endfor %}
+                        {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if querystring_no_page %}{{ querystring_no_page }}&{% endif %}page={{ page_obj.next_page_number }}#device-list">Next</a>
+                        </li>
+                        {% else %}
+                        <li class="page-item disabled"><span class="page-link">Next</span></li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+            {% endif %}
+            {% else %}
+            <div class="text-center py-5 px-3 text-secondary">
+                {% if has_active_filters %}
+                No devices match the current filter criteria.
+                <div class="mt-2">
+                    <a href="{% url 'monitoring:dashboard' %}#device-list" class="btn btn-outline-secondary btn-sm">Clear Filters</a>
+                </div>
+                {% else %}
+                No monitored devices synchronized yet. Click <strong>Refresh from Zabbix</strong> to synchronize devices.
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    (function () {
+        const refreshForm = document.getElementById('edlZabbixRefreshForm');
+        const refreshBtn = document.getElementById('edlZabbixRefreshBtn');
+        const spinner = document.getElementById('edlZabbixRefreshSpinner');
+        const label = document.getElementById('edlZabbixRefreshLabel');
+        if (refreshForm && refreshBtn) {
+            refreshForm.addEventListener('submit', function () {
+                refreshBtn.disabled = true;
+                if (spinner) spinner.classList.remove('d-none');
+                if (label) label.textContent = 'Syncing Zabbix...';
+            });
+        }
+    })();
+</script>
+{% endblock %}
