@@ -12,27 +12,37 @@ jobs:
       - name: Pull latest code on Windows Server
         shell: powershell
         run: |
-          cd "C:\EDL Network management Portal\EDL-Network-Management-Portal"
-          git -c safe.directory='*' fetch origin main
-          git -c safe.directory='*' reset --hard origin/main
+          $repoDir = "C:\EDL Network management Portal\EDL-Network-Management-Portal"
+          Set-Location -Path $repoDir
+          git -c safe.directory="*" fetch origin main
+          git -c safe.directory="*" reset --hard origin/main
 
       - name: Install Python dependencies & run migrations
         shell: powershell
         run: |
-           = "C:\EDL Network management Portal\EDL-Network-Management-Portal"
-          if (Test-Path "\backend\manage.py") {  = "\backend" }
-          cd 
-          if (Test-Path ".\.venv\Scripts\Activate.ps1") { .\.venv\Scripts\Activate.ps1 }
-          elseif (Test-Path "..\.venv\Scripts\Activate.ps1") { ..\.venv\Scripts\Activate.ps1 }
-          pip install -r requirements.txt
-          python manage.py migrate --noinput
-          python manage.py collectstatic --noinput
+          $repoDir = "C:\EDL Network management Portal\EDL-Network-Management-Portal"
+          $appDir = if (Test-Path "$repoDir\backend\manage.py") { "$repoDir\backend" } else { $repoDir }
+          Set-Location -Path $appDir
 
-      - name: Build Frontend (if React/Vite/Node frontend exists)
+          if (Test-Path "$appDir\.venv\Scripts\python.exe") {
+            $pythonExe = "$appDir\.venv\Scripts\python.exe"
+          } elseif (Test-Path "$repoDir\.venv\Scripts\python.exe") {
+            $pythonExe = "$repoDir\.venv\Scripts\python.exe"
+          } else {
+            $pythonExe = "python"
+          }
+
+          & $pythonExe -m pip install -r requirements.txt
+          & $pythonExe manage.py migrate --noinput
+          & $pythonExe manage.py collectstatic --noinput
+
+      - name: Build Frontend (if present)
         shell: powershell
         run: |
-          if (Test-Path "C:\EDL Network management Portal\EDL-Network-Management-Portal\frontend\package.json") {
-            cd "C:\EDL Network management Portal\EDL-Network-Management-Portal\frontend"
+          $repoDir = "C:\EDL Network management Portal\EDL-Network-Management-Portal"
+          $frontendDir = "$repoDir\frontend"
+          if (Test-Path "$frontendDir\package.json") {
+            Set-Location -Path $frontendDir
             npm install
             npm run build
           }
@@ -40,9 +50,13 @@ jobs:
       - name: Restart EDL Portal Service
         shell: powershell
         run: |
-          if (Get-Service "edl-portal" -ErrorAction SilentlyContinue) {
-            nssm restart edl-portal
-          }
-          if (Get-Command pm2 -ErrorAction SilentlyContinue) {
-            pm2 restart edl-portal
+          $serviceName = "edl-portal"
+          if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) {
+            if (Get-Command nssm -ErrorAction SilentlyContinue) {
+              nssm restart $serviceName
+            } else {
+              Restart-Service -Name $serviceName -Force
+            }
+          } elseif (Get-Command pm2 -ErrorAction SilentlyContinue) {
+            pm2 restart $serviceName
           }
