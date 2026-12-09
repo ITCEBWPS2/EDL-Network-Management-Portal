@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# EDL Network Management Portal - Database Restore Script (Ubuntu Server)
-# Usage: ./deploy/scripts/restore_db.sh <backup_file>
-# WARNING: Restoring overwrites current database state. Stop edl-portal.service before restoring.
+# EDL Network Management Portal - MongoDB Atlas Restore Script (Ubuntu Server)
+# Usage: ./deploy/scripts/restore_db.sh <backup_file.archive.gz>
+# WARNING: Restoring drops and replaces collections in MONGODB_DB_NAME. Stop edl-portal.service before restoring.
 
 set -euo pipefail
 
 if [[ $# -lt 1 ]]; then
-    echo "Usage: $0 <path_to_backup_file (.dump or .sqlite3.gz)>" >&2
+    echo "Usage: $0 <path_to_backup_file.archive.gz>" >&2
     exit 1
 fi
 
@@ -30,36 +30,14 @@ if [[ -f "${APP_DIR}/.env" ]]; then
     set +a
 fi
 
-DB_ENGINE_VAL="${DB_ENGINE:-sqlite3}"
+: "${MONGODB_URI:?MONGODB_URI must be set in .env}"
+DB_NAME="${MONGODB_DB_NAME:-edl_network_portal}"
 
-if [[ "${DB_ENGINE_VAL}" == "postgresql" ]]; then
-    : "${DB_NAME:?DB_NAME must be set}"
-    : "${DB_USER:?DB_USER must be set}"
-    export PGPASSWORD="${DB_PASSWORD:-}"
-    pg_restore \
-        --host="${DB_HOST:-127.0.0.1}" \
-        --port="${DB_PORT:-5432}" \
-        --username="${DB_USER}" \
-        --dbname="${DB_NAME}" \
-        --clean \
-        --if-exists \
-        --no-owner \
-        "${BACKUP_FILE}"
-    unset PGPASSWORD
-else
-    SQLITE_PATH="${DB_NAME:-db.sqlite3}"
-    if [[ "${SQLITE_PATH}" != /* ]]; then
-        SQLITE_PATH="${APP_DIR}/${SQLITE_PATH}"
-    fi
-    TMP_RESTORE="${SQLITE_PATH}.restoring.$$"
-    if [[ "${BACKUP_FILE}" == *.gz ]]; then
-        gzip -dc "${BACKUP_FILE}" > "${TMP_RESTORE}"
-    else
-        cp "${BACKUP_FILE}" "${TMP_RESTORE}"
-    fi
-    sqlite3 "${TMP_RESTORE}" "PRAGMA integrity_check;" | grep -qx "ok"
-    mv "${TMP_RESTORE}" "${SQLITE_PATH}"
-    chmod 640 "${SQLITE_PATH}"
-fi
+mongorestore \
+    --uri="${MONGODB_URI}" \
+    --archive="${BACKUP_FILE}" \
+    --gzip \
+    --drop \
+    --nsInclude="${DB_NAME}.*"
 
-echo "Database restore completed successfully from ${BACKUP_FILE}"
+echo "MongoDB restore completed successfully for ${DB_NAME} from ${BACKUP_FILE}"

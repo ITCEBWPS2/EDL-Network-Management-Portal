@@ -13,10 +13,12 @@ from dotenv import load_dotenv
 from waitress import serve
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
+BACKEND_DIR = PROJECT_ROOT / 'backend'
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
 
 load_dotenv(PROJECT_ROOT / '.env')
+load_dotenv(BACKEND_DIR / '.env')
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
 
 from config.wsgi import application  # noqa: E402

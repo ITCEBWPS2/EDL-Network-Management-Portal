@@ -20,7 +20,10 @@ media/
 *.dump
 *.sql
 *.bak
+*.archive.gz
+*.archive.gz.tmp
 *.sha256
+backups/
 
 # Certificates & Private Keys
 *.pfx

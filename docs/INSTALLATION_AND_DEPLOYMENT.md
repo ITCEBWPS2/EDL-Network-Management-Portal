@@ -13,7 +13,7 @@
 
 ### Ubuntu Server Production (22.04 LTS / 24.04 LTS)
 - System packages: `python3`, `python3-venv`, `python3-dev`, `postgresql`, `postgresql-contrib`, `libpq-dev`, `nginx`, `ufw`, `sqlite3`, `git`
-- Application dependencies: [requirements.txt](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/requirements.txt) + [requirements-prod.txt](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/requirements-prod.txt) (adds `gunicorn>=23.0,<24.0`)
+- Application dependencies: [backend/requirements.txt](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/backend/requirements.txt) + [backend/requirements-prod.txt](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/backend/requirements-prod.txt) (adds `gunicorn>=23.0,<24.0`)
 
 ---
 
@@ -28,7 +28,7 @@ source .venv/bin/activate          # Linux / macOS
 # .\.venv\Scripts\Activate.ps1    # Windows PowerShell
 
 pip install --upgrade pip
-pip install -r requirements.txt
+pip install -r backend/requirements.txt
 ```
 
 ### 2.2 Environment Variables (`.env`)
@@ -55,15 +55,15 @@ Key development variables:
 ### 2.3 Migrations, Admin Creation & Development Server
 
 ```bash
-python manage.py migrate
-python manage.py check
-python manage.py createsuperuser
+python backend/manage.py migrate
+python backend/manage.py check
+python backend/manage.py createsuperuser
 # Optional sample dataset:
-python manage.py load_sample_inventory
+python backend/manage.py load_sample_inventory
 # Optional manual Zabbix sync:
-python manage.py sync_zabbix
+python backend/manage.py sync_zabbix
 
-python manage.py runserver 127.0.0.1:8000
+python backend/manage.py runserver 127.0.0.1:8000
 ```
 
 Access the portal at `http://127.0.0.1:8000/`.
@@ -99,18 +99,18 @@ SQL
 sudo chown -R edlportal:www-data /opt/edl-portal
 sudo -u edlportal python3 -m venv /opt/edl-portal/.venv
 sudo -u edlportal /opt/edl-portal/.venv/bin/pip install --upgrade pip
-sudo -u edlportal /opt/edl-portal/.venv/bin/pip install -r /opt/edl-portal/requirements-prod.txt
+sudo -u edlportal /opt/edl-portal/.venv/bin/pip install -r /opt/edl-portal/backend/requirements-prod.txt
 
 sudo cp /opt/edl-portal/.env.production.example /opt/edl-portal/.env
 sudo chown edlportal:edlportal /opt/edl-portal/.env
 sudo chmod 600 /opt/edl-portal/.env
-# Edit /opt/edl-portal/.env: set DJANGO_DEBUG=False, DJANGO_SECRET_KEY, DB_ENGINE=postgresql, DB_*, ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS, ZABBIX_*
+# Edit /opt/edl-portal/.env: set DJANGO_DEBUG=False, DJANGO_SECRET_KEY, MONGODB_URI, MONGODB_DB_NAME, ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS, ZABBIX_*
 
 cd /opt/edl-portal
-sudo -u edlportal /opt/edl-portal/.venv/bin/python manage.py migrate
-sudo -u edlportal /opt/edl-portal/.venv/bin/python manage.py collectstatic --noinput
-sudo -u edlportal /opt/edl-portal/.venv/bin/python manage.py check --deploy
-sudo -u edlportal /opt/edl-portal/.venv/bin/python manage.py createsuperuser
+sudo -u edlportal /opt/edl-portal/.venv/bin/python backend/manage.py migrate
+sudo -u edlportal /opt/edl-portal/.venv/bin/python backend/manage.py collectstatic --noinput
+sudo -u edlportal /opt/edl-portal/.venv/bin/python backend/manage.py check --deploy
+sudo -u edlportal /opt/edl-portal/.venv/bin/python backend/manage.py createsuperuser
 ```
 
 ### 3.3 Gunicorn (`deploy/gunicorn/gunicorn.conf.py`) & `systemd` (`deploy/systemd/edl-portal.service`)

@@ -30,23 +30,23 @@ source .venv/bin/activate        # Linux / macOS
 
 # 3. Install dependencies
 pip install --upgrade pip
-pip install -r requirements.txt
+pip install -r backend/requirements.txt
 
 # 4. Copy environment template and configure secrets
 cp .env.example .env
 
 # 5. Apply database migrations and verify Django configuration
-python manage.py migrate
-python manage.py check
+python backend/manage.py migrate
+python backend/manage.py check
 
 # 6. Create an Admin superuser (if bootstrapping a fresh database)
-python manage.py createsuperuser
+python backend/manage.py createsuperuser
 
 # 7. Optional: load demo inventory data for evaluation
-python manage.py load_sample_inventory
+python backend/manage.py load_sample_inventory
 
 # 8. Start development server
-python manage.py runserver
+python backend/manage.py runserver
 ```
 
 > **Note:** On Windows, keep `DJANGO_DEBUG=True` in local `.env` when running `python manage.py runserver` over HTTP. Never use `DJANGO_DEBUG=True` on production servers.
@@ -55,7 +55,7 @@ python manage.py runserver
 
 ## 3. Environment Configuration Reference
 
-All sensitive configuration values are read from environment variables (or `.env` via `python-dotenv` in `config/settings.py`). Never commit `.env` files to source control. Templates are provided in `.env.example` (development) and `.env.production.example` (Ubuntu production).
+All sensitive configuration values are read from environment variables (or `.env` via `python-dotenv` in `backend/config/settings.py`). Never commit `.env` files to source control. Templates are provided in `.env.example` (development) and `.env.production.example` (Ubuntu production).
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |

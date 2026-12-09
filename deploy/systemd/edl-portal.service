@@ -1,6 +1,6 @@
 [Unit]
 Description=EDL Network Management Portal (Gunicorn WSGI)
-After=network-online.target postgresql.service
+After=network-online.target
 Wants=network-online.target
 
 [Service]
@@ -11,7 +11,7 @@ RuntimeDirectory=edl-portal
 RuntimeDirectoryMode=0750
 WorkingDirectory=/opt/edl-portal
 EnvironmentFile=/opt/edl-portal/.env
-ExecStart=/opt/edl-portal/.venv/bin/gunicorn --config /opt/edl-portal/deploy/gunicorn/gunicorn.conf.py config.wsgi:application
+ExecStart=/opt/edl-portal/.venv/bin/gunicorn --chdir /opt/edl-portal/backend --config /opt/edl-portal/deploy/gunicorn/gunicorn.conf.py config.wsgi:application
 ExecReload=/bin/kill -s HUP $MAINPID
 Restart=always
 RestartSec=5

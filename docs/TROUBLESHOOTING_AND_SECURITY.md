@@ -5,12 +5,12 @@
 ## Part A: Step 08 Security Review Summary
 
 ### Controls Verified
-1. **`DEBUG` & Error Handling:** `DJANGO_DEBUG` defaults to `False` in [config/settings.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/config/settings.py). Custom [403.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/templates/403.html), [404.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/templates/404.html), and standalone [500.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/templates/500.html) templates prevent stack-trace exposure in production.
-2. **`SECRET_KEY` & Credentials:** `DJANGO_SECRET_KEY` is required via `ImproperlyConfigured` if unset. Neither `DJANGO_SECRET_KEY`, `DB_PASSWORD`, nor `ZABBIX_API_TOKEN` appears in source code, templates, or client JS.
+1. **`DEBUG` & Error Handling:** `DJANGO_DEBUG` defaults to `False` in [backend/config/settings.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/backend/config/settings.py). Custom [403.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/templates/403.html), [404.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/templates/404.html), and standalone [500.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/templates/500.html) templates prevent stack-trace exposure in production.
+2. **`SECRET_KEY` & Credentials:** `DJANGO_SECRET_KEY` is required via `ImproperlyConfigured` if unset. Neither `DJANGO_SECRET_KEY`, `MONGODB_URI`, nor `ZABBIX_API_TOKEN` appears in source code, templates, or client JS.
 3. **`ALLOWED_HOSTS` & `CSRF_TRUSTED_ORIGINS`:** Driven by environment variables with safe localhost defaults only when unconfigured.
 4. **CSRF & Session Security:**
    - `CSRF_COOKIE_HTTPONLY = True`, `CSRF_COOKIE_SAMESITE = 'Lax'`, `SESSION_COOKIE_HTTPONLY = True`, `SESSION_COOKIE_SAMESITE = 'Lax'`, `SESSION_COOKIE_AGE = 28800` (8 hours).
-   - JS notification fetches read CSRF from `<meta name="csrf-token">` in [base.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/templates/base.html) (`CSRF_COOKIE_HTTPONLY=True` stays enforced).
+   - JS notification fetches read CSRF from `<meta name="csrf-token">` in [base.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/templates/base.html) (`CSRF_COOKIE_HTTPONLY=True` stays enforced).
    - When `DJANGO_DEBUG=False`: `CSRF_COOKIE_SECURE = True`, `SESSION_COOKIE_SECURE = True`, `SECURE_SSL_REDIRECT = True`, `SECURE_HSTS_SECONDS = 31536000`, `SECURE_HSTS_INCLUDE_SUBDOMAINS = True`, `SECURE_HSTS_PRELOAD = True`, `SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')`.
 5. **Authentication & RBAC Authorization:** All views enforce `LoginRequiredMixin` or `RoleRequiredMixin` server-side ([apps/accounts/permissions.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/apps/accounts/permissions.py)). `Viewer` receives `403` on writes and report exports; non-Admins receive `403` on `/portal-admin/*`, CSV import, record deletion, host unmapping, and global alert settings.
 6. **Input Validation, SQL Injection & XSS:**
@@ -36,8 +36,8 @@
 - Verify `/opt/edl-portal/.env` contains valid `DJANGO_SECRET_KEY` and `DB_*` credentials.
 
 ### 2. Static Assets Return `404` in Production
-- Run `collectstatic`: `sudo -u edlportal /opt/edl-portal/.venv/bin/python manage.py collectstatic --noinput`.
-- Verify Nginx `location /static/ { alias /opt/edl-portal/staticfiles/; }` matches `STATIC_ROOT` and `www-data` has read/execute permission (`chmod o+rx /opt/edl-portal /opt/edl-portal/staticfiles`).
+- Run `collectstatic`: `sudo -u edlportal /opt/edl-portal/.venv/bin/python backend/manage.py collectstatic --noinput`.
+- Verify Nginx `location /static/ { alias /opt/edl-portal/staticfiles/; }` matches `STATIC_ROOT` (`PROJECT_ROOT / 'staticfiles'`) and `www-data` has read/execute permission (`chmod o+rx /opt/edl-portal /opt/edl-portal/staticfiles`).
 
 ### 3. CSRF Verification Failed (`403`) Over HTTPS
 - Ensure `DJANGO_CSRF_TRUSTED_ORIGINS` includes the exact scheme and hostname (e.g. `https://portal.edl.local`).

@@ -44,7 +44,8 @@ if (-not $ProjectRoot) {
 }
 
 $PythonExe = Join-Path $ProjectRoot '.venv\Scripts\python.exe'
-$ManagePy = Join-Path $ProjectRoot 'manage.py'
+$BackendDir = Join-Path $ProjectRoot 'backend'
+$ManagePy = Join-Path $BackendDir 'manage.py'
 $LogsDir = Join-Path $ProjectRoot 'logs'
 $LogFile = Join-Path $LogsDir 'zabbix_sync.log'
 
@@ -62,7 +63,7 @@ $MaxBytes = [Math]::Max(1, $MaxLogSizeMB) * 1MB
 Invoke-LogRotation -Path $LogFile -MaxBytes $MaxBytes -KeepArchives ([Math]::Max(1, $MaxLogArchives))
 
 $Timestamp = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
-Push-Location $ProjectRoot
+Push-Location $BackendDir
 try {
     $prevErrorAction = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'

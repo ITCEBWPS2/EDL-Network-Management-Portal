@@ -61,21 +61,21 @@ This portal centralizes those operational workflows behind one authenticated int
 
 | Layer | Technology / Library | Source Reference |
 | --- | --- | --- |
-| **Backend Framework** | Django 6.1 (`>=6.1,<6.2`) | [requirements.txt](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/requirements.txt) |
-| **Language** | Python 3 (IP math via stdlib `ipaddress`) | [apps/inventory/services.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/apps/inventory/services.py) |
-| **Database** | SQLite 3 (dev/local) / PostgreSQL via `psycopg[binary]` (prod) | [config/settings.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/config/settings.py) |
-| **Environment Config** | `python-dotenv` (`.env`) | [config/settings.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/config/settings.py) |
-| **HTTP Client (Zabbix)** | `requests` (`>=2.34,<3.0`) | [apps/monitoring/zabbix_client.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/apps/monitoring/zabbix_client.py) |
-| **PDF Generation** | `reportlab` (`>=5.0,<6.0`) | [apps/reports/services.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/apps/reports/services.py) |
-| **Production WSGI** | Gunicorn (`>=23.0,<24.0`), systemd, Nginx | [requirements-prod.txt](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/requirements-prod.txt), [deploy/](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/deploy/nginx/edl-portal.conf) |
-| **Frontend UI** | Django Templates, Bootstrap 5.3.3 (CDN), custom CSS ([portal.css](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/static/css/portal.css)), vanilla JS | [templates/base.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/templates/base.html) |
-| **Maps & Charts** | Leaflet.js 1.9.4 + OpenStreetMap tiles; Chart.js 4.4.7 | [templates/locations/map.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/templates/locations/map.html), [templates/reports/dashboard.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/templates/reports/dashboard.html) |
+| **Backend Framework** | Django 6.1 (`>=6.1,<6.2`) | [backend/requirements.txt](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/backend/requirements.txt) |
+| **Language** | Python 3 (IP math via stdlib `ipaddress`) | [backend/apps/inventory/services.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/backend/apps/inventory/services.py) |
+| **Database** | MongoDB Atlas via `django-mongodb-backend` | [backend/config/settings.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/backend/config/settings.py) |
+| **Environment Config** | `python-dotenv` (`.env`) | [backend/config/settings.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/backend/config/settings.py) |
+| **HTTP Client (Zabbix)** | `requests` (`>=2.34,<3.0`) | [backend/apps/monitoring/zabbix_client.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/backend/apps/monitoring/zabbix_client.py) |
+| **PDF Generation** | `reportlab` (`>=5.0,<6.0`) | [backend/apps/reports/services.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/backend/apps/reports/services.py) |
+| **Production WSGI** | Gunicorn (`>=23.0,<24.0`), systemd, Nginx | [backend/requirements-prod.txt](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/backend/requirements-prod.txt), [deploy/](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/deploy/nginx/edl-portal.conf) |
+| **Frontend UI** | Django Templates, Bootstrap 5.3.3 (CDN), custom CSS ([portal.css](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/static/css/portal.css)), vanilla JS | [frontend/templates/base.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/templates/base.html) |
+| **Maps & Charts** | Leaflet.js 1.9.4 + OpenStreetMap tiles; Chart.js 4.4.7 | [frontend/templates/locations/map.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/templates/locations/map.html), [frontend/templates/reports/dashboard.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/templates/reports/dashboard.html) |
 
 ---
 
 ## 8. Overall System Architecture
 
-The portal follows a modular Django monolith architecture organized into five domain apps (`accounts`, `core`, `inventory`, `monitoring`, `reports`) under `apps/`, sharing centralized RBAC permissions, server-rendered templates, and an external Zabbix JSON-RPC integration isolated on the server side.
+The portal follows a modular Django monolith architecture organized into five domain apps (`accounts`, `core`, `inventory`, `monitoring`, `reports`) under `backend/apps/`, with templates and static assets under `frontend/`.
 
 ```mermaid
 flowchart LR

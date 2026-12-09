@@ -6,9 +6,9 @@
 
 ## 1. Architecture Overview (Windows Server)
 
-- **Common Codebase:** `C:\edl-portal` (exact same `apps\`, `config\`, `templates\`, `static\`, `manage.py`)
+- **Common Codebase:** `C:\edl-portal` (`backend\apps\`, `backend\config\`, `backend\mongo_migrations\`, `backend\manage.py`, `frontend\templates\`, `frontend\static\`)
 - **Python Runtime:** Python **3.12+** (`C:\edl-portal\.venv\Scripts\python.exe`)
-- **Database:** **PostgreSQL 16+** (`127.0.0.1:5432`, isolated `edl_network_portal` database)
+- **Database:** **MongoDB Atlas** via `django-mongodb-backend` (`MONGODB_DB_NAME=edl_network_portal`, isolated from Zabbix MySQL and other Atlas applications)
 - **WSGI Server:** **Waitress** (`deploy\windows\scripts\run_waitress.py`, binding `127.0.0.1:8000` with `trusted_proxy=127.0.0.1` enabled)
 - **Windows Service Manager:** **NSSM** (`EDLNetworkPortal` Windows service via `deploy\windows\scripts\install_service.ps1`)
 - **Reverse Proxy & Public HTTPS Options:**
@@ -20,13 +20,13 @@
 
 | Layer | Existing Linux Setup (Unchanged) | Windows Setup (`deploy\windows\`) |
 | :--- | :--- | :--- |
-| Dependencies | `requirements-prod.txt` (`gunicorn`) | `deploy\windows\config\requirements-windows.txt` (`waitress`) |
+| Dependencies | `backend/requirements-prod.txt` (`gunicorn`) | `deploy\windows\config\requirements-windows.txt` (`waitress`) |
 | WSGI Server | Gunicorn (`deploy/gunicorn/gunicorn.conf.py`) | Waitress (`deploy\windows\scripts\run_waitress.py`) |
 | Service Manager | `systemd` (`deploy/systemd/edl-portal.service`) | NSSM (`deploy\windows\scripts\install_service.ps1`) |
 | Reverse Proxy / TLS | Nginx (`deploy/nginx/edl-portal.conf`) | Caddy (`Caddyfile.example`) + `cloudflared`, or IIS (`web.config`) |
 | Env Template | `.env.production.example` | `deploy\windows\config\.env.windows.example` |
 | Backups / Restore | `deploy/scripts/backup_db.sh` & `restore_db.sh` | `deploy\windows\scripts\backup_db.ps1` & `restore_db.ps1` |
-| Scheduled Zabbix Sync | `cron` calling `manage.py sync_zabbix` | Task Scheduler calling `deploy\windows\scripts\sync_zabbix.ps1` |
+| Scheduled Zabbix Sync | `cron` calling `backend/manage.py sync_zabbix` | Task Scheduler calling `deploy\windows\scripts\sync_zabbix.ps1` |
 
 ---
 
@@ -34,7 +34,7 @@
 
 1. **Windows Server 2019 / 2022 / 2025** (or Windows 10/11 Pro for staging).
 2. **Python 3.12+** (64-bit) installed from `python.org` (Django 6.1.3 requires `Python >= 3.12`).
-3. **PostgreSQL 16+** for Windows installed locally (default `C:\Program Files\PostgreSQL\16\` with `pg_dump.exe` / `pg_restore.exe`).
+3. **MongoDB Atlas Cluster** with a dedicated database user (`readWrite` on `edl_network_portal` only) and IP Access List entry for the Windows server's outbound IP, plus **MongoDB Database Tools** (`mongodump.exe` / `mongorestore.exe`) for backups/restores.
 4. **NSSM (Non-Sucking Service Manager)** `win64` (`nssm.exe` on `PATH` or at `C:\Program Files\nssm\win64\nssm.exe`).
 5. *(Optional for HTTPS/port 443 reverse proxy)* **IIS** with **URL Rewrite 2.1** and **Application Request Routing (ARR 3.0)**.
 6. **Network connectivity** from the Windows server to the Ubuntu Zabbix server's HTTP/HTTPS API port (typically TCP `80` or `443` to `http://<UBUNTU_ZABBIX_IP>/zabbix/api_jsonrpc.php`).
@@ -54,18 +54,12 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r .\deploy\windows\config\requirements-windows.txt
 ```
 
-### Step B: Create Isolated PostgreSQL 16+ Database
+### Step B: Configure MongoDB Atlas Access
 
-Open `psql` (or pgAdmin) as `postgres` and create the dedicated database and role:
-
-```sql
-CREATE USER edl_portal_user WITH PASSWORD 'CHANGE-TO-STRONG-PASSWORD';
-CREATE DATABASE edl_network_portal OWNER edl_portal_user ENCODING 'UTF8';
-ALTER ROLE edl_portal_user SET client_encoding TO 'utf8';
-ALTER ROLE edl_portal_user SET default_transaction_isolation TO 'read committed';
-ALTER ROLE edl_portal_user SET timezone TO 'Asia/Colombo';
-GRANT ALL PRIVILEGES ON DATABASE edl_network_portal TO edl_portal_user;
-```
+In **MongoDB Atlas**:
+1. Add the Windows server's outbound public IP (or NAT gateway IP) to **Network Access → IP Access List**.
+2. Create a dedicated Database User (e.g. `edl_portal_app`) under **Database Access** with `readWrite` restricted to the dedicated database **`edl_network_portal`** (never reuse another EDL application's database).
+3. Copy the SRV connection string (`mongodb+srv://...`) without a trailing database path, and place it into `MONGODB_URI` in `.env`.
 
 ### Step C: Configure Windows `.env`
 
@@ -84,26 +78,26 @@ Verify these values in `C:\edl-portal\.env`:
 - `DJANGO_ADMIN_ENABLED=False` (disables `/admin/` in production while preserving `/portal-admin/`)
 - `LOGIN_RATE_LIMIT_ENABLED=True`, `LOGIN_RATE_LIMIT_MAX_ATTEMPTS=5`, `LOGIN_RATE_LIMIT_WINDOW_SECONDS=900`
 - `WAITRESS_TRUSTED_PROXY=127.0.0.1` and `WAITRESS_TRUSTED_PROXY_HEADERS=x-forwarded-for,x-forwarded-proto,x-forwarded-host,x-forwarded-port`
-- `DB_ENGINE=postgresql`, `DB_NAME=edl_network_portal`, `DB_USER=edl_portal_user`, `DB_PASSWORD`, `DB_HOST=127.0.0.1`, `DB_PORT=5432`
+- `MONGODB_URI=mongodb+srv://<username>:<password>@<cluster-host>/?retryWrites=true&w=majority`, `MONGODB_DB_NAME=edl_network_portal`
 - `ZABBIX_API_URL=http://<UBUNTU_ZABBIX_IP>/zabbix/api_jsonrpc.php`
 - `ZABBIX_API_TOKEN=<read-only API token from Ubuntu Zabbix>`
 - `ZABBIX_FRONTEND_URL=http://<UBUNTU_ZABBIX_IP>/zabbix/`
 
-Restrict `.env` NTFS permissions so only `Administrators` and the service account (`edlportal` or `SYSTEM`) can read it, and verify `.\.venv\Scripts\python.exe -c "import psycopg; print(psycopg.__version__)"` succeeds without Windows Defender/App Control blocking `psycopg_binary` DLLs.
+Restrict `.env` NTFS permissions so only `Administrators` and the service account (`edlportal` or `SYSTEM`) can read it, and verify `.\.venv\Scripts\python.exe -c "import django_mongodb_backend, pymongo; print(django_mongodb_backend.__version__)"` succeeds.
 
 ### Step D: Run Migrations, Static Collection & Verification
 
 ```powershell
 cd C:\edl-portal
-.\.venv\Scripts\python.exe manage.py migrate
-.\.venv\Scripts\python.exe manage.py collectstatic --noinput
-.\.venv\Scripts\python.exe manage.py check --deploy
+.\.venv\Scripts\python.exe backend\manage.py migrate
+.\.venv\Scripts\python.exe backend\manage.py collectstatic --noinput
+.\.venv\Scripts\python.exe backend\manage.py check --deploy
 
-# Create initial Admin user (or load exported JSON fixture via `manage.py loaddata`):
-.\.venv\Scripts\python.exe manage.py createsuperuser
+# Create initial Admin user (or load exported JSON fixture via `backend\manage.py loaddata`):
+.\.venv\Scripts\python.exe backend\manage.py createsuperuser
 
 # Verify HTTP JSON-RPC connectivity to the Ubuntu Zabbix server:
-.\.venv\Scripts\python.exe manage.py sync_zabbix
+.\.venv\Scripts\python.exe backend\manage.py sync_zabbix
 ```
 
 ---
@@ -161,7 +155,7 @@ This option eliminates inbound router/firewall port forwarding (`80`/`443`), avo
 
 Create two **Windows Task Scheduler** tasks (run as `SYSTEM` or service admin with highest privileges):
 
-1. **Nightly PostgreSQL Backup (02:00 AM daily):**
+1. **Nightly MongoDB Atlas Backup (02:00 AM daily):**
    - Program: `powershell.exe`
    - Arguments: `-NoProfile -ExecutionPolicy Bypass -File "C:\edl-portal\deploy\windows\scripts\backup_db.ps1" -BackupDir "C:\Backups\edl-portal"`
 2. **Background Zabbix Sync (every 2 minutes, optional):**
@@ -182,9 +176,9 @@ Stop-Service -Name 'EDLNetworkPortal'
 # 3. Deploy updated common application files into C:\edl-portal (preserving .env & logs)
 cd C:\edl-portal
 .\.venv\Scripts\python.exe -m pip install -r .\deploy\windows\config\requirements-windows.txt
-.\.venv\Scripts\python.exe manage.py migrate
-.\.venv\Scripts\python.exe manage.py collectstatic --noinput
-.\.venv\Scripts\python.exe manage.py check --deploy
+.\.venv\Scripts\python.exe backend\manage.py migrate
+.\.venv\Scripts\python.exe backend\manage.py collectstatic --noinput
+.\.venv\Scripts\python.exe backend\manage.py check --deploy
 
 # 4. Restart the service
 Start-Service -Name 'EDLNetworkPortal'
@@ -196,16 +190,16 @@ Get-Service -Name 'EDLNetworkPortal'
 ## 8. Backup, Restore & Rollback
 
 ### Database Restore
-`deploy\windows\scripts\restore_db.ps1` requires Administrator privileges, validates the mandatory `.sha256` checksum, requires interactive `RESTORE` confirmation (or `-Force`), creates an automatic pre-restore backup under `C:\Backups\edl-portal\pre_restore`, stops `EDLNetworkPortal`, restores PostgreSQL (`pg_restore.exe --clean --if-exists --no-owner --single-transaction --exit-on-error`), verifies `manage.py migrate --check` and `manage.py check`, and restarts the service **only if** restore and verification succeed:
+`deploy\windows\scripts\restore_db.ps1` requires Administrator privileges, validates the mandatory `.sha256` checksum, requires interactive `RESTORE` confirmation (or `-Force`), creates an automatic pre-restore backup under `C:\Backups\edl-portal\pre_restore`, stops `EDLNetworkPortal`, restores MongoDB Atlas (`mongorestore.exe --archive=... --gzip --drop --nsInclude=edl_network_portal.*`), verifies `backend\manage.py migrate --check` and `backend\manage.py check`, and restarts the service **only if** restore and verification succeed:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File C:\edl-portal\deploy\windows\scripts\restore_db.ps1 `
-  -BackupFile "C:\Backups\edl-portal\edl_portal_edl_network_portal_YYYYMMDD_HHMMSS.dump"
+  -BackupFile "C:\Backups\edl-portal\edl_portal_edl_network_portal_YYYYMMDD_HHMMSS.archive.gz"
 ```
 
 ### Application Rollback
 1. `Stop-Service -Name 'EDLNetworkPortal'`
-2. Restore the previous application files (preserving `.env`) and restore the pre-update `.dump` via `restore_db.ps1`.
+2. Restore the previous application files (preserving `.env`) and restore the pre-update `.archive.gz` via `restore_db.ps1`.
 3. `Start-Service -Name 'EDLNetworkPortal'`
 
 *(Remember to also keep an encrypted offline copy of `C:\edl-portal\.env` alongside database backups.)*

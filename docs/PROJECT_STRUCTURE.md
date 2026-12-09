@@ -9,20 +9,23 @@ EDL/
 ├── .env                          # Local runtime secrets (ignored by Git; never commit)
 ├── .env.example                  # Development environment variable template
 ├── .env.production.example       # Ubuntu Server production environment template
-├── .gitignore                    # Ignores .venv/, db.sqlite3, .env, staticfiles/, media/
-├── db.sqlite3                    # Local SQLite database (preserved; ignored by Git)
-├── manage.py                     # Django CLI management entry point
-├── requirements.txt              # Core Python dependencies
-├── requirements-prod.txt         # Production dependencies (includes gunicorn)
+├── .gitignore                    # Ignores .venv/, db.sqlite3, .env, staticfiles/, media/, *.archive.gz
+├── db.sqlite3                    # Legacy local SQLite file (preserved; ignored by Git)
 │
-├── config/                       # Core Django project configuration package
-│   ├── __init__.py
-│   ├── asgi.py                   # ASGI entry point
-│   ├── settings.py               # Environment-driven settings, RBAC, DB, security, logging
-│   ├── urls.py                   # Root URL dispatcher for all apps
-│   └── wsgi.py                   # WSGI entry point used by Gunicorn
-│
-├── apps/                         # Modular Django domain applications
+├── backend/                      # Django backend application & dependencies
+│   ├── manage.py                 # Django CLI management entry point
+│   ├── requirements.txt          # Core Python & django-mongodb-backend dependencies
+│   ├── requirements-prod.txt     # Production dependencies (includes gunicorn)
+│   ├── mongo_migrations/         # Initial ObjectIdAutoField migrations (admin, auth, contenttypes)
+│   ├── config/                   # Core Django project configuration package
+│   │   ├── __init__.py
+│   │   ├── apps.py               # MongoAdminConfig, MongoAuthConfig, MongoContentTypesConfig
+│   │   ├── asgi.py               # ASGI entry point
+│   │   ├── settings.py           # Environment-driven settings, MongoDB Atlas, RBAC, security, logging
+│   │   ├── urls.py               # Root URL dispatcher for all apps
+│   │   └── wsgi.py               # WSGI entry point used by Gunicorn/Waitress
+│   │
+│   └── apps/                     # Modular Django domain applications (accounts, core, inventory, monitoring, reports)
 │   ├── __init__.py
 │   ├── accounts/                 # Authentication, custom User RBAC, Admin user management
 │   │   ├── admin.py              # Django Admin registration for PortalUserAdmin
@@ -88,25 +91,26 @@ EDL/
 │       ├── urls.py               # /reports/, /reports/print/, /reports/export/csv/, /reports/export/pdf/
 │       └── views.py              # ReportDashboardView, ReportPrintView, ReportCSVExportView, ReportPDFExportView
 │
-├── static/                       # Static assets served locally (dev) or via collectstatic + Nginx (prod)
-│   ├── css/
-│   │   └── portal.css            # Enterprise dark-navy/slate theme, KPI accents, map & toast styles
-│   └── js/
-│       ├── alerts.js             # Real-time 20s alert poller, toast popups, bell feed & Web Audio chimes
-│       ├── location_map.js       # Leaflet.js map initialization, dynamic filters & site zoom handlers
-│       └── portal.js             # Password show/hide toggle and search filter button label toggle
-│
-├── templates/                    # Django HTML templates
-│   ├── base.html                 # Shared layout, navbar, Admin menu, Notification Center, messages
-│   ├── 403.html                  # Custom permission-denied page
-│   ├── 404.html                  # Custom resource-not-found page
-│   ├── 500.html                  # Standalone internal-server-error page
-│   ├── accounts/                 # Login + Admin User Management & Audit Log templates
-│   ├── core/                     # Main Menu (home.html) and unused legacy placeholder
-│   ├── inventory/                # Search, Inventory list/form/detail/delete/CSV import/audit log
-│   ├── locations/                # Location Map (map.html) and Site Detail (detail.html)
-│   ├── monitoring/               # Monitor Dashboard, Host Detail/Map, Alert History/Detail/Settings
-│   └── reports/                  # Reports Dashboard (dashboard.html) and Print View (print.html)
+├── frontend/                     # Shared presentation layer
+│   ├── static/                   # Static assets served locally (dev) or via collectstatic (prod)
+│   │   ├── css/
+│   │   │   └── portal.css        # Enterprise dark-navy/slate theme, KPI accents, map & toast styles
+│   │   └── js/
+│   │       ├── alerts.js         # Real-time 20s alert poller, toast popups, bell feed & Web Audio chimes
+│   │       ├── location_map.js   # Leaflet.js map initialization, dynamic filters & site zoom handlers
+│   │       └── portal.js         # Password show/hide toggle and search filter button label toggle
+│   │
+│   └── templates/                # Django HTML templates
+│       ├── base.html             # Shared layout, navbar, Admin menu, Notification Center, messages
+│       ├── 403.html              # Custom permission-denied page
+│       ├── 404.html              # Custom resource-not-found page
+│       ├── 500.html              # Standalone internal-server-error page
+│       ├── accounts/             # Login + Admin User Management & Audit Log templates
+│       ├── core/                 # Main Menu (home.html) and unused legacy placeholder
+│       ├── inventory/            # Search, Inventory list/form/detail/delete/CSV import/audit log
+│       ├── locations/            # Location Map (map.html) and Site Detail (detail.html)
+│       ├── monitoring/           # Monitor Dashboard, Host Detail/Map, Alert History/Detail/Settings
+│       └── reports/              # Reports Dashboard (dashboard.html) and Print View (print.html)
 │
 ├── deploy/                       # Production Ubuntu Server configuration & database scripts
 │   ├── gunicorn/
@@ -126,8 +130,7 @@ EDL/
 
 ## 2. Purpose of Top-Level Folders
 
-- **`config/`**: Holds Django bootstrap and environment wiring. Contains no business logic.
-- **`apps/`**: Cleanly separates domain concerns. Every module follows Django's MVC/MVT pattern plus a `services.py` file for testable domain rules. Note that `apps/reports` intentionally defines no database models (`migrations/` is unnecessary) because it aggregates live data directly from `apps/inventory` and `apps/monitoring`.
-- **`templates/` & `static/`**: Shared presentation layer. Templates rely on Django's auto-escaping, Bootstrap 5 utility layout classes, and custom `.edl-*` styles in [portal.css](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/static/css/portal.css).
+- **`backend/config/` & `backend/apps/`**: Holds Django bootstrap, environment wiring, MongoDB migrations, and modular domain apps (`accounts`, `core`, `inventory`, `monitoring`, `reports`).
+- **`frontend/templates/` & `frontend/static/`**: Shared presentation layer. Templates rely on Django's auto-escaping, Bootstrap 5 utility layout classes, and custom `.edl-*` styles in [portal.css](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/static/css/portal.css).
 - **`deploy/`**: Production deployment artifacts prepared for Ubuntu Server (Gunicorn, systemd, Nginx, backup/restore scripts), separated from runtime code so developers can develop locally on Windows/SQLite without altering server files.
 - **`docs/`**: Technical manuals, database documentation, architecture diagrams, code walkthroughs, and user guides.

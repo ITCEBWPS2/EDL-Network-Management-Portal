@@ -6,7 +6,7 @@ This document describes only the integrations and HTTP JSON endpoints actually i
 
 ## 1. External Integration: Zabbix JSON-RPC API
 
-Implemented in [apps/monitoring/zabbix_client.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/apps/monitoring/zabbix_client.py) and orchestrated by [apps/monitoring/services.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/apps/monitoring/services.py).
+Implemented in [backend/apps/monitoring/zabbix_client.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/backend/apps/monitoring/zabbix_client.py) and orchestrated by [backend/apps/monitoring/services.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/backend/apps/monitoring/services.py).
 
 ### 1.1 Configuration Requirements
 Read exclusively from Django settings (populated via `.env` / environment variables):
@@ -62,5 +62,5 @@ Read exclusively from Django settings (populated via `.env` / environment variab
 
 ## 3. External Map & Client Assets
 
-- **OpenStreetMap Tiles ([static/js/location_map.js](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/static/js/location_map.js)):** Client browser requests `https://tile.openstreetmap.org/{z}/{x}/{y}.png` with attribution and `SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'`.
+- **OpenStreetMap Tiles ([frontend/static/js/location_map.js](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/static/js/location_map.js)):** Client browser requests `https://tile.openstreetmap.org/{z}/{x}/{y}.png` with attribution and `SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'`.
 - **CDN Assets:** Bootstrap 5.3.3 (`base.html`), Leaflet 1.9.4 (`locations/map.html`), and Chart.js 4.4.7 (`reports/dashboard.html`). Note: In strictly air-gapped environments without internet access, Leaflet map rendering and Chart.js visualizations degrade gracefully while all Django views, tables, IP search, and CSV/PDF exports remain functional.

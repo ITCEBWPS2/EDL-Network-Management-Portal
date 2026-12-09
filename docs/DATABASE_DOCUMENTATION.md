@@ -2,10 +2,10 @@
 
 ## 1. Database Engines & Configuration
 
-Configured in [config/settings.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/config/settings.py):
-- **Development / Default (`DB_ENGINE=sqlite3`):** File-based SQLite 3 database (`BASE_DIR / DB_NAME`, default `db.sqlite3`).
-- **Production (`DB_ENGINE=postgresql`):** PostgreSQL via `psycopg` (`django.db.backends.postgresql`) with `CONN_MAX_AGE=60` and `CONN_HEALTH_CHECKS=True`.
-- **Primary Keys:** `DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'` creates auto-incrementing 64-bit integer `id` primary keys across all custom models.
+Configured in [backend/config/settings.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/backend/config/settings.py):
+- **Primary Backend:** MongoDB Atlas via official `django-mongodb-backend` (`MONGODB_URI`, `MONGODB_DB_NAME`, default `edl_network_portal`).
+- **Automated Test Database:** `MONGODB_TEST_DB_NAME` (default `test_edl_network_portal`) so automated tests never touch production data.
+- **Primary Keys:** `DEFAULT_AUTO_FIELD = 'django_mongodb_backend.fields.ObjectIdAutoField'` across all portal apps and `config.apps` (`MongoAdminConfig`, `MongoAuthConfig`, `MongoContentTypesConfig`).
 - **Models in `apps.reports`:** None. The Reports module dynamically queries and aggregates models from `apps.inventory` and `apps.monitoring`.
 
 ---

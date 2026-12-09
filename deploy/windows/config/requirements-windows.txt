@@ -1,2 +1,2 @@
--r ../../../requirements.txt
+-r ../../../backend/requirements.txt
 waitress>=3.0,<4.0

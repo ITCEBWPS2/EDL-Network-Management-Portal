@@ -6,8 +6,8 @@ This walkthrough explains the core source files across the portal in clear, step
 
 ## 1. Project Configuration & Routing
 
-### [config/settings.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/config/settings.py)
-- **Purpose:** Central Django configuration driven by `.env` variables via `load_dotenv(BASE_DIR / '.env')`.
+### [backend/config/settings.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/backend/config/settings.py)
+- **Purpose:** Central Django configuration driven by `.env` variables via `load_dotenv(PROJECT_ROOT / '.env')`, wiring `FRONTEND_DIR / 'templates'` and `FRONTEND_DIR / 'static'`.
 - **Key Helpers & Security Logic:**
   - `_env_bool()` and `_env_list()` parse comma-separated origins/hosts and boolean environment flags cleanly.
   - `SECRET_KEY` raises `ImproperlyConfigured` if `DJANGO_SECRET_KEY` is missing so the app never runs with an accidental fallback key.
@@ -114,7 +114,7 @@ This walkthrough explains the core source files across the portal in clear, step
 
 ## 7. Frontend Templates & JavaScript
 
-- **[templates/base.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/templates/base.html):** Renders the sticky navbar, role badge, conditional Admin dropdown, `#edlNotificationCenter`, `#edlAlertToastContainer`, Bootstrap JS bundle, `portal.js`, and `alerts.js`.
-- **[static/js/portal.js](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/static/js/portal.js):** Handles login password Show/Hide toggling and Search advanced-filter collapse button text.
-- **[static/js/location_map.js](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/static/js/location_map.js):** Initializes Leaflet on `[lat, lon]`, loads OpenStreetMap tiles, binds sanitized marker popups, handles Split/Map/List mode toggling with `map.invalidateSize()`, fetches `/locations/api/sites/` dynamically on filter changes, and zooms to markers when clicking table rows or **Locate**.
-- **[static/js/alerts.js](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/static/js/alerts.js):** Polls `/monitor/api/notifications/?poll=1` every 20 seconds, reads CSRF from the hidden `csrfmiddlewaretoken` input, displays dismissible toast popups with optional AJAX Acknowledgement button, updates the Notification Bell dropdown, persists `sessionStorage` chime deduplication (`edl_played_notif_ids`), and synthesizes Web Audio API alert tones.
+- **[frontend/templates/base.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/templates/base.html):** Renders the sticky navbar, role badge, conditional Admin dropdown, `#edlNotificationCenter`, `#edlAlertToastContainer`, Bootstrap JS bundle, `portal.js`, and `alerts.js`.
+- **[frontend/static/js/portal.js](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/static/js/portal.js):** Handles login password Show/Hide toggling and Search advanced-filter collapse button text.
+- **[frontend/static/js/location_map.js](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/static/js/location_map.js):** Initializes Leaflet on `[lat, lon]`, loads OpenStreetMap tiles, binds sanitized marker popups, handles Split/Map/List mode toggling with `map.invalidateSize()`, fetches `/locations/api/sites/` dynamically on filter changes, and zooms to markers when clicking table rows or **Locate**.
+- **[frontend/static/js/alerts.js](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/static/js/alerts.js):** Polls `/monitor/api/notifications/?poll=1` every 20 seconds, reads CSRF from the hidden `csrfmiddlewaretoken` input, displays dismissible toast popups with optional AJAX Acknowledgement button, updates the Notification Bell dropdown, persists `sessionStorage` chime deduplication (`edl_played_notif_ids`), and synthesizes Web Audio API alert tones.

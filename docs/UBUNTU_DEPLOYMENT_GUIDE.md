@@ -11,7 +11,7 @@
 - **WSGI Server:** Gunicorn (`deploy/gunicorn/gunicorn.conf.py`) binding `unix:/run/edl-portal/edl-portal.sock`
 - **Process Manager:** `systemd` (`deploy/systemd/edl-portal.service`) running as non-root `edlportal:www-data`
 - **Reverse Proxy & TLS:** Nginx (`deploy/nginx/edl-portal.conf`) serving `/static/` and `/media/` directly
-- **Database:** PostgreSQL (`edl_network_portal`)
+- **Database:** MongoDB Atlas via `django-mongodb-backend` (`MONGODB_DB_NAME=edl_network_portal`)
 
 ---
 
@@ -21,25 +21,19 @@
 
 ```bash
 sudo apt update && sudo apt upgrade -y
-sudo apt install -y python3 python3-venv python3-dev postgresql postgresql-contrib libpq-dev nginx ufw git sqlite3
+sudo apt install -y python3 python3-venv python3-dev nginx ufw git mongodb-database-tools
 
 sudo useradd --system --home /opt/edl-portal --shell /usr/sbin/nologin edlportal
 sudo mkdir -p /opt/edl-portal /opt/edl-portal/media /var/backups/edl-portal
 sudo chown -R edlportal:www-data /opt/edl-portal
 ```
 
-### Step B: PostgreSQL Database Setup
+### Step B: MongoDB Atlas Setup
 
-```bash
-sudo -u postgres psql <<'SQL'
-CREATE USER edl_portal_user WITH PASSWORD 'REPLACE_WITH_STRONG_PASSWORD';
-CREATE DATABASE edl_network_portal OWNER edl_portal_user ENCODING 'UTF8';
-ALTER ROLE edl_portal_user SET client_encoding TO 'utf8';
-ALTER ROLE edl_portal_user SET default_transaction_isolation TO 'read committed';
-ALTER ROLE edl_portal_user SET timezone TO 'Asia/Colombo';
-GRANT ALL PRIVILEGES ON DATABASE edl_network_portal TO edl_portal_user;
-SQL
-```
+In MongoDB Atlas:
+1. Add the Ubuntu server's outbound IP to **Network Access → IP Access List**.
+2. Create a dedicated database user with `readWrite` privileges scoped to the **`edl_network_portal`** database only.
+3. Obtain the `mongodb+srv://` connection string for `MONGODB_URI` in `/opt/edl-portal/.env`.
 
 ### Step C: Deploy Application Code & Virtual Environment
 
@@ -49,7 +43,7 @@ sudo chown -R edlportal:www-data /opt/edl-portal
 
 sudo -u edlportal python3 -m venv /opt/edl-portal/.venv
 sudo -u edlportal /opt/edl-portal/.venv/bin/pip install --upgrade pip
-sudo -u edlportal /opt/edl-portal/.venv/bin/pip install -r /opt/edl-portal/requirements-prod.txt
+sudo -u edlportal /opt/edl-portal/.venv/bin/pip install -r /opt/edl-portal/backend/requirements-prod.txt
 ```
 
 ### Step D: Production Environment Configuration
@@ -69,19 +63,19 @@ Verify all production values in `/opt/edl-portal/.env`:
 - `DJANGO_SECRET_KEY=<generated 50+ char key>`
 - `DJANGO_ALLOWED_HOSTS=<server domain and/or IP>`
 - `DJANGO_CSRF_TRUSTED_ORIGINS=https://<server domain>`
-- `DB_ENGINE=postgresql`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST=127.0.0.1`
+- `MONGODB_URI=mongodb+srv://<username>:<password>@<cluster-host>/?retryWrites=true&w=majority`, `MONGODB_DB_NAME=edl_network_portal`
 - `ZABBIX_API_URL`, `ZABBIX_API_TOKEN` (read-only API user)
 
 ### Step E: Migrations, Static Files, Superuser & Deployment Check
 
 ```bash
 cd /opt/edl-portal
-sudo -u edlportal /opt/edl-portal/.venv/bin/python manage.py migrate
-sudo -u edlportal /opt/edl-portal/.venv/bin/python manage.py collectstatic --noinput
-sudo -u edlportal /opt/edl-portal/.venv/bin/python manage.py check --deploy
+sudo -u edlportal /opt/edl-portal/.venv/bin/python backend/manage.py migrate
+sudo -u edlportal /opt/edl-portal/.venv/bin/python backend/manage.py collectstatic --noinput
+sudo -u edlportal /opt/edl-portal/.venv/bin/python backend/manage.py check --deploy
 
 # Create initial portal administrator (or load approved data fixture)
-sudo -u edlportal /opt/edl-portal/.venv/bin/python manage.py createsuperuser
+sudo -u edlportal /opt/edl-portal/.venv/bin/python backend/manage.py createsuperuser
 ```
 
 ### Step F: Configure `systemd` & Gunicorn
@@ -129,7 +123,7 @@ sudo ufw enable
 sudo ufw status verbose
 ```
 
-Keep PostgreSQL (`5432/tcp`) and Gunicorn (`unix:/run/edl-portal/edl-portal.sock`) bound locally—do not expose PostgreSQL externally unless explicitly required with firewall IP allowlisting.
+Ensure MongoDB Atlas IP Access List allows outbound connections only from authorized EDL servers and never expose Gunicorn (`unix:/run/edl-portal/edl-portal.sock`) externally.
 
 ### Step I: Scheduled Backups & Zabbix CLI Sync (Optional)
 
@@ -141,7 +135,7 @@ sudo chmod 750 /opt/edl-portal/deploy/scripts/backup_db.sh /opt/edl-portal/deplo
 0 2 * * * /opt/edl-portal/deploy/scripts/backup_db.sh /var/backups/edl-portal >> /var/log/edl-backup.log 2>&1
 
 # Optional background Zabbix sync every 2 minutes alongside UI polling
-*/2 * * * * /opt/edl-portal/.venv/bin/python /opt/edl-portal/manage.py sync_zabbix >> /var/log/edl-zabbix-sync.log 2>&1
+*/2 * * * * /opt/edl-portal/.venv/bin/python /opt/edl-portal/backend/manage.py sync_zabbix >> /var/log/edl-zabbix-sync.log 2>&1
 ```
 
 ---
@@ -153,4 +147,4 @@ sudo chmod 750 /opt/edl-portal/deploy/scripts/backup_db.sh /opt/edl-portal/deplo
 3. Visit `https://<portal-domain>/` — HTTP redirects to HTTPS (`301`), TLS lock is active, Login screen loads cleanly with static CSS/JS.
 4. Sign in as Admin -> inspect Main Menu (`Search`, `Monitor`, `Reports`), Location Map tiles, Monitor Dashboard Zabbix sync, Reports CSV/PDF export, User Management, and Audit Logs.
 5. Verify non-Admin roles (`Network Engineer`, `Viewer`) enforce RBAC restrictions.
-6. Confirm backup script produces `.dump` + `.sha256` cleanly in `/var/backups/edl-portal/`.
+6. Confirm backup script produces `.archive.gz` + `.sha256` cleanly in `/var/backups/edl-portal/`.

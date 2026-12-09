@@ -12,22 +12,22 @@ This document details every portal module based strictly on implemented behavior
   2. `PortalLoginView` uses `PortalAuthenticationForm` (Bootstrap validation feedback, `redirect_authenticated_user=True`) and redirects to `/` (`core:home`).
   3. `PortalLogoutView` accepts POST requests only (`http_method_names = ['post', 'options']`, `GET` returns `405`).
   4. Django signals (`user_logged_in`, `user_logged_out`, `user_login_failed`) automatically record `LOGIN`, `LOGOUT`, and `LOGIN_FAILED` entries in `PortalAuditLog` without logging passwords.
-- **Frontend:** [templates/accounts/login.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/templates/accounts/login.html), [static/js/portal.js](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/static/js/portal.js) (password visibility toggle).
+- **Frontend:** [frontend/templates/accounts/login.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/templates/accounts/login.html), [frontend/static/js/portal.js](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/static/js/portal.js) (password visibility toggle).
 
 ---
 
 ## 2. Main Dashboard (`apps.core`)
 - **Status:** Fully Implemented.
 - **Route:** `/` (`core:home`).
-- **Behavior:** `HomeMenuView` renders [templates/core/home.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/templates/core/home.html) featuring strictly three primary workspace cards (**Search**, **Monitor**, **Reports**) over the blurred navy enterprise backdrop.
-- **Legacy Note:** `ModulePlaceholderView` and [module_placeholder.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/templates/core/module_placeholder.html) remain in `apps/core` from Phase 1 setup but are no longer wired to any URL in [apps/core/urls.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/apps/core/urls.py).
+- **Behavior:** `HomeMenuView` renders [frontend/templates/core/home.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/templates/core/home.html) featuring strictly three primary workspace cards (**Search**, **Monitor**, **Reports**) over the blurred navy enterprise backdrop.
+- **Legacy Note:** `ModulePlaceholderView` and [module_placeholder.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/templates/core/module_placeholder.html) remain in `backend/apps/core` from Phase 1 setup but are no longer wired to any URL in [backend/apps/core/urls.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/backend/apps/core/urls.py).
 
 ---
 
 ## 3. Network IP and Location Search (`apps.inventory`)
 - **Status:** Fully Implemented.
 - **Routes:** `/search/` (`inventory:search`), `/search/<pk>/` (`inventory:detail`).
-- **Backend Logic ([search_network_inventory](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/apps/inventory/services.py#L198)):**
+- **Backend Logic ([search_network_inventory](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/backend/apps/inventory/services.py)):**
   - Applies structured filters (`division`, `area_office`, `district`, `provider`, `connection_type`, `ip_version`).
   - Automatically detects IPv4/IPv6 addresses or CIDR notation via `ipaddress` (`strict=False`) when `search_type` is `ip` or `all`.
   - Matches `ip_obj in record_net` and `gateway_ip == ip_obj` for single IPs, or `net_obj.overlaps(record_net)` for CIDRs.
@@ -66,8 +66,8 @@ This document details every portal module based strictly on implemented behavior
 - **Status:** Fully Implemented.
 - **Routes:** `/monitor/` (`monitoring:dashboard`), `/monitor/refresh/` (`monitoring:refresh`), `/monitor/hosts/<pk>/` (`monitoring:host_detail`), `/monitor/hosts/<pk>/map/` (`monitoring:host_map`), `/monitor/hosts/<pk>/unmap/` (`monitoring:host_unmap`).
 - **Workflow:**
-  - Synchronizes hosts (`host.get`), active problems (`problem.get`), and linked triggers (`trigger.get`) via [ZabbixClient](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/apps/monitoring/zabbix_client.py).
-  - Supports manual UI refresh (`MonitorRefreshView`, Admin/Engineer) and CLI/cron sync (`python manage.py sync_zabbix`).
+  - Synchronizes hosts (`host.get`), active problems (`problem.get`), and linked triggers (`trigger.get`) via [ZabbixClient](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/backend/apps/monitoring/zabbix_client.py).
+  - Supports manual UI refresh (`MonitorRefreshView`, Admin/Engineer) and CLI/cron sync (`python backend/manage.py sync_zabbix`).
   - Admin/Engineer users can explicitly map a Zabbix host to a `SiteLocation` and optional `NetworkInventory` circuit (`ZabbixHostMapping`); unmapping is restricted to `Admin`.
   - If Zabbix is unreachable or misconfigured, `ZabbixSyncStatus` captures the sanitized failure state while the dashboard continues displaying the last cached host snapshot.
 
@@ -76,7 +76,7 @@ This document details every portal module based strictly on implemented behavior
 ## 7. Real-Time Alert Notifications (`apps.monitoring`)
 - **Status:** Implemented via Polling Architecture (Near-Real-Time).
 - **Routes:** `/monitor/alerts/` (`monitoring:alert_history`), `/monitor/alerts/settings/` (`monitoring:alert_settings`, Admin-only), `/monitor/alerts/<pk>/` (`monitoring:alert_detail`), `/monitor/alerts/<pk>/acknowledge/` (`monitoring:alert_acknowledge`, Admin/Engineer), plus JSON endpoints `/monitor/api/notifications/`, `/monitor/api/notifications/read-all/`, `/monitor/api/notifications/preferences/`, `/monitor/api/notifications/<pk>/read/`.
-- **Architecture Note & Distinction:** Notifications are delivered via **cooldown-protected 20-second HTTP AJAX polling** ([alerts.js](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/static/js/alerts.js) -> `NotificationFeedAPIView` -> `ensure_periodic_zabbix_sync`), rather than WebSockets/Django Channels. When a browser session triggers `poll=1` after `poll_interval_seconds` (minimum 15s) has elapsed, a thread lock (`_ZABBIX_SYNC_LOCK`) prevents concurrent Zabbix stampedes.
+- **Architecture Note & Distinction:** Notifications are delivered via **cooldown-protected 20-second HTTP AJAX polling** ([alerts.js](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/static/js/alerts.js) -> `NotificationFeedAPIView` -> `ensure_periodic_zabbix_sync`), rather than WebSockets/Django Channels. When a browser session triggers `poll=1` after `poll_interval_seconds` (minimum 15s) has elapsed, a thread lock (`_ZABBIX_SYNC_LOCK`) prevents concurrent Zabbix stampedes.
 - **Lifecycle:**
   - Relevant network alerts are persisted once per `zabbix_event_id` (`NetworkAlert`), generating per-user `UserAlertNotification` (`PROBLEM`) rows and toast popups + Web Audio oscillator chimes (with browser autoplay unlock banner if suspended).
   - When an active problem disappears from `problem.get`, `sync_zabbix_inventory` queries `event.get` for explicit recovery (`r_eventid != '0'`), calculates downtime seconds, marks `NetworkAlert` `RESOLVED`, and fans out `RECOVERY` notifications.

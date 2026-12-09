@@ -49,9 +49,9 @@ flowchart TB
 
 ## 2. Frontend Architecture
 
-- **Base Layout ([templates/base.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/templates/base.html)):**
-  - Loads Bootstrap 5.3.3 CSS/JS (via jsDelivr CDN with SRI hashes), custom portal stylesheet ([static/css/portal.css](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/static/css/portal.css)), and [static/js/portal.js](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/static/js/portal.js).
-  - For authenticated users, renders the dark navy sticky navbar, conditional **Admin** dropdown (`{% if user.is_portal_admin %}`), the **Alert Notification Bell** (`#edlNotificationCenter`), toast container (`#edlAlertToastContainer`), and [static/js/alerts.js](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/static/js/alerts.js).
+- **Base Layout ([frontend/templates/base.html](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/templates/base.html)):**
+  - Loads Bootstrap 5.3.3 CSS/JS (via jsDelivr CDN with SRI hashes), custom portal stylesheet ([frontend/static/css/portal.css](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/static/css/portal.css)), and [frontend/static/js/portal.js](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/static/js/portal.js).
+  - For authenticated users, renders the dark navy sticky navbar, conditional **Admin** dropdown (`{% if user.is_portal_admin %}`), the **Alert Notification Bell** (`#edlNotificationCenter`), toast container (`#edlAlertToastContainer`), and [frontend/static/js/alerts.js](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/frontend/static/js/alerts.js).
 - **Safe Server-to-Client Data Handoff:**
   - Structured JSON payloads for Leaflet markers (`#initial-map-data`) and Report charts (`#report-chart-data`) are embedded via Django's `{{ ...|json_script }}` template filter, preventing XSS inside `<script>` tags.
   - Client-side DOM builders in `location_map.js` and `alerts.js` sanitize every text field using an `escapeHtml()` helper (`div.textContent = ...; return div.innerHTML;`).
@@ -62,8 +62,8 @@ flowchart TB
 
 ## 3. Django Backend Architecture
 
-- **Configuration ([config/settings.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/config/settings.py)):** Environment-driven settings loaded via `python-dotenv`. Enforces `DJANGO_SECRET_KEY`, defaults `DEBUG=False`, supports `sqlite3` or `postgresql`, configures security middleware, `X_FRAME_OPTIONS='DENY'`, `SECURE_REFERRER_POLICY='strict-origin-when-cross-origin'`, and production HTTPS/HSTS headers.
-- **URL Routing ([config/urls.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/config/urls.py)):**
+- **Configuration ([backend/config/settings.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/backend/config/settings.py)):** Environment-driven settings loaded via `python-dotenv`. Enforces `DJANGO_SECRET_KEY`, defaults `DEBUG=False`, uses MongoDB Atlas via `django-mongodb-backend`, configures security middleware, `X_FRAME_OPTIONS='DENY'`, `SECURE_REFERRER_POLICY='strict-origin-when-cross-origin'`, and production HTTPS/HSTS headers.
+- **URL Routing ([backend/config/urls.py](file:///d:/UOK%20FCT%20lec/4th%20year/EDL/backend/config/urls.py)):**
   - `/admin/` -> Django built-in Admin
   - `/accounts/` -> `apps.accounts.urls` (`accounts`)
   - `/portal-admin/` -> `apps.accounts.admin_urls` (`portal_admin`)
