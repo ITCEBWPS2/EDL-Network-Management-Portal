@@ -13,14 +13,17 @@ jobs:
         shell: powershell
         run: |
           cd "C:\EDL Network management Portal\EDL-Network-Management-Portal"
-          git fetch origin main
-          git reset --hard origin/main
+          git -c safe.directory='*' fetch origin main
+          git -c safe.directory='*' reset --hard origin/main
 
       - name: Install Python dependencies & run migrations
         shell: powershell
         run: |
-          cd "C:\EDL Network management Portal\EDL-Network-Management-Portal"
-          .\.venv\Scripts\Activate.ps1
+           = "C:\EDL Network management Portal\EDL-Network-Management-Portal"
+          if (Test-Path "\backend\manage.py") {  = "\backend" }
+          cd 
+          if (Test-Path ".\.venv\Scripts\Activate.ps1") { .\.venv\Scripts\Activate.ps1 }
+          elseif (Test-Path "..\.venv\Scripts\Activate.ps1") { ..\.venv\Scripts\Activate.ps1 }
           pip install -r requirements.txt
           python manage.py migrate --noinput
           python manage.py collectstatic --noinput
