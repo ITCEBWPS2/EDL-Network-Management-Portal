@@ -1,0 +1,45 @@
+﻿name: Deploy EDL Network Management Portal
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    steps:
+      - name: Pull latest code on Windows Server
+        shell: powershell
+        run: |
+          cd "C:\EDL Network management Portal\EDL-Network-Management-Portal"
+          git fetch origin main
+          git reset --hard origin/main
+
+      - name: Install Python dependencies & run migrations
+        shell: powershell
+        run: |
+          cd "C:\EDL Network management Portal\EDL-Network-Management-Portal"
+          .\.venv\Scripts\Activate.ps1
+          pip install -r requirements.txt
+          python manage.py migrate --noinput
+          python manage.py collectstatic --noinput
+
+      - name: Build Frontend (if React/Vite/Node frontend exists)
+        shell: powershell
+        run: |
+          if (Test-Path "C:\EDL Network management Portal\EDL-Network-Management-Portal\frontend\package.json") {
+            cd "C:\EDL Network management Portal\EDL-Network-Management-Portal\frontend"
+            npm install
+            npm run build
+          }
+
+      - name: Restart EDL Portal Service
+        shell: powershell
+        run: |
+          if (Get-Service "edl-portal" -ErrorAction SilentlyContinue) {
+            nssm restart edl-portal
+          }
+          if (Get-Command pm2 -ErrorAction SilentlyContinue) {
+            pm2 restart edl-portal
+          }
