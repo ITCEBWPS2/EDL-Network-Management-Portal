@@ -1,4 +1,5 @@
-﻿name: Deploy EDL Network Management Portal
+﻿
+name: Deploy EDL Network Management Portal
 
 on:
   push:
@@ -9,85 +10,118 @@ jobs:
   deploy:
     runs-on: self-hosted
     timeout-minutes: 10
+
     steps:
       - name: Pull latest code on Windows Server
         shell: powershell
         run: |
+          $ErrorActionPreference = "Stop"
           $env:GIT_TERMINAL_PROMPT = "0"
-          $repoDir = "C:\EDL Network management Portal\EDL-Network-Management-Portal"
-          Set-Location -Path $repoDir
-          git -c safe.directory="*" -c credential.helper= fetch origin main
-          git -c safe.directory="*" reset --hard origin/main
 
-      - name: Setup .venv & Install Python dependencies
+          $repoDir = "C:\EDL Network management Portal\EDL-Network-Management-Portal"
+
+          Set-Location -Path $repoDir
+
+          git -c safe.directory="*" -c credential.helper= fetch origin main
+          if ($LASTEXITCODE -ne 0) {
+            throw "Git fetch failed. Check server GitHub authentication."
+          }
+
+          git -c safe.directory="*" reset --hard origin/main
+          if ($LASTEXITCODE -ne 0) {
+            throw "Git reset failed."
+          }
+
+      - name: Setup .venv & Install Production Dependencies
         shell: powershell
         run: |
+          $ErrorActionPreference = "Stop"
+
           $repoDir = "C:\EDL Network management Portal\EDL-Network-Management-Portal"
-          $venvDir = Join-Path $repoDir ".venv"
-          $venvPython = Join-Path $venvDir "Scripts\python.exe"
-          $pythonExe = $venvPython
+          $pythonExe = Join-Path $repoDir ".venv\Scripts\python.exe"
+          $reqFile = Join-Path $repoDir "backend\requirements-prod.txt"
 
-          if (-not (Test-Path $venvPython)) {
-            $sysPython = $null
-            $candidates = @(
-              "C:\Python312\python.exe",
-              "C:\Python311\python.exe",
-              "C:\Program Files\Python312\python.exe",
-              "C:\Program Files\Python311\python.exe"
-            )
-            foreach ($c in $candidates) {
-              if (Test-Path $c) { $sysPython = $c; break }
-            }
-            if (-not $sysPython) {
-              $found = Get-ChildItem "C:\Python*","C:\Program Files\Python*","C:\Users" -Filter "python.exe" -Recurse -ErrorAction SilentlyContinue -Depth 4 | Select-Object -First 1 -ExpandProperty FullName
-              if ($found) { $sysPython = $found }
-            }
-            if (-not $sysPython) {
-              throw "Python executable not found on Windows Server."
-            }
-            & $sysPython -m venv $venvDir
+          if (-not (Test-Path $pythonExe)) {
+            throw "Existing server virtual environment Python was not found: $pythonExe"
           }
 
-          $reqFile = if (Test-Path "$repoDir\backend\requirements.txt") {
-            "$repoDir\backend\requirements.txt"
-          } elseif (Test-Path "$repoDir\requirements.txt") {
-            "$repoDir\requirements.txt"
-          } else {
-            ""
+          if (-not (Test-Path $reqFile)) {
+            throw "Production requirements file not found: $reqFile"
           }
 
-          if ($reqFile -ne "") {
-            & $pythonExe -m pip install --upgrade pip
-            & $pythonExe -m pip install -r $reqFile
+          & $pythonExe --version
+          if ($LASTEXITCODE -ne 0) {
+            throw "Server virtual environment Python failed."
           }
 
-          if (Test-Path "$repoDir\backend\manage.py") {
-            Set-Location -Path "$repoDir\backend"
-            & $pythonExe manage.py migrate --noinput
-            & $pythonExe manage.py collectstatic --noinput
+          & $pythonExe -m pip install --upgrade pip
+          if ($LASTEXITCODE -ne 0) {
+            throw "Pip upgrade failed."
+          }
+
+          & $pythonExe -m pip install -r $reqFile
+          if ($LASTEXITCODE -ne 0) {
+            throw "Production dependency installation failed."
+          }
+
+          $backendDir = Join-Path $repoDir "backend"
+          Set-Location -Path $backendDir
+
+          & $pythonExe manage.py check
+          if ($LASTEXITCODE -ne 0) {
+            throw "Django system check failed."
+          }
+
+          & $pythonExe manage.py collectstatic --noinput
+          if ($LASTEXITCODE -ne 0) {
+            throw "Collectstatic failed."
           }
 
       - name: Build Frontend (if present)
         shell: powershell
         run: |
+          $ErrorActionPreference = "Stop"
+
           $repoDir = "C:\EDL Network management Portal\EDL-Network-Management-Portal"
-          $frontendDir = "$repoDir\frontend"
-          if (Test-Path "$frontendDir\package.json") {
+          $frontendDir = Join-Path $repoDir "frontend"
+
+          if (Test-Path (Join-Path $frontendDir "package.json")) {
             Set-Location -Path $frontendDir
+
             npm install
+            if ($LASTEXITCODE -ne 0) {
+              throw "Frontend npm install failed."
+            }
+
             npm run build
+            if ($LASTEXITCODE -ne 0) {
+              throw "Frontend build failed."
+            }
           }
 
       - name: Restart EDL Portal Service
         shell: powershell
         run: |
+          $ErrorActionPreference = "Stop"
+
           $serviceName = "edl-portal"
-          if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) {
+
+          $service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+
+          if ($service) {
             if (Get-Command nssm -ErrorAction SilentlyContinue) {
               nssm restart $serviceName
+              if ($LASTEXITCODE -ne 0) {
+                throw "Failed to restart EDL Portal using NSSM."
+              }
             } else {
               Restart-Service -Name $serviceName -Force
             }
           } elseif (Get-Command pm2 -ErrorAction SilentlyContinue) {
             pm2 restart $serviceName
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to restart EDL Portal using PM2."
+            }
+          } else {
+            Write-Host "No existing EDL Portal service or PM2 process found."
           }
