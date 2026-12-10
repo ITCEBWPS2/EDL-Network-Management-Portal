@@ -8,7 +8,7 @@ on:
 jobs:
   deploy:
     runs-on: self-hosted
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Pull latest code on Windows Server
         shell: powershell
@@ -19,24 +19,52 @@ jobs:
           git -c safe.directory="*" -c credential.helper= fetch origin main
           git -c safe.directory="*" reset --hard origin/main
 
-      - name: Install Python dependencies & run migrations
+      - name: Setup .venv & Install Python dependencies
         shell: powershell
         run: |
           $repoDir = "C:\EDL Network management Portal\EDL-Network-Management-Portal"
-          $appDir = if (Test-Path "$repoDir\backend\manage.py") { "$repoDir\backend" } else { $repoDir }
-          Set-Location -Path $appDir
+          $venvDir = "$repoDir\.venv"
+          $venvPython = "$venvDir\Scripts\python.exe"
 
-          if (Test-Path "$appDir\.venv\Scripts\python.exe") {
-            $pythonExe = "$appDir\.venv\Scripts\python.exe"
-          } elseif (Test-Path "$repoDir\.venv\Scripts\python.exe") {
-            $pythonExe = "$repoDir\.venv\Scripts\python.exe"
-          } else {
-            $pythonExe = "python"
+          if (-not (Test-Path $venvPython)) {
+            $sysPython = $null
+            $candidates = @(
+              "C:\Python312\python.exe",
+              "C:\Python311\python.exe",
+              "C:\Program Files\Python312\python.exe",
+              "C:\Program Files\Python311\python.exe"
+            )
+            foreach ($c in $candidates) {
+              if (Test-Path $c) { $sysPython = $c; break }
+            }
+            if (-not $sysPython) {
+              $found = Get-ChildItem "C:\Python*","C:\Program Files\Python*","C:\Users" -Filter "python.exe" -Recurse -ErrorAction SilentlyContinue -Depth 4 | Select-Object -First 1 -ExpandProperty FullName
+              if ($found) { $sysPython = $found }
+            }
+            if (-not $sysPython) {
+              throw "Python executable not found on Windows Server."
+            }
+            & $sysPython -m venv $venvDir
           }
 
-          & $pythonExe -m pip install -r requirements.txt
-          & $pythonExe manage.py migrate --noinput
-          & $pythonExe manage.py collectstatic --noinput
+          $reqFile = if (Test-Path "$repoDir\backend\requirements.txt") {
+            "$repoDir\backend\requirements.txt"
+          } elseif (Test-Path "$repoDir\requirements.txt") {
+            "$repoDir\requirements.txt"
+          } else {
+            ""
+          }
+
+          if ($reqFile -ne "") {
+            & $venvPython -m pip install --upgrade pip
+            & $venvPython -m pip install -r $reqFile
+          }
+
+          if (Test-Path "$repoDir\backend\manage.py") {
+            Set-Location -Path "$repoDir\backend"
+            & $venvPython manage.py migrate --noinput
+            & $venvPython manage.py collectstatic --noinput
+          }
 
       - name: Build Frontend (if present)
         shell: powershell
