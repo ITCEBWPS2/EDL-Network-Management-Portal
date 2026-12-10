@@ -23,10 +23,10 @@ jobs:
         shell: powershell
         run: |
           $repoDir = "C:\EDL Network management Portal\EDL-Network-Management-Portal"
-	  $venvDir = Join-Path $repoDir ".venv"
+          $venvDir = Join-Path $repoDir ".venv"
           $venvPython = Join-Path $venvDir "Scripts\python.exe"
           $pythonExe = $venvPython
-          
+
           if (-not (Test-Path $venvPython)) {
             $sysPython = $null
             $candidates = @(
@@ -57,14 +57,14 @@ jobs:
           }
 
           if ($reqFile -ne "") {
-            & $venvPython -m pip install --upgrade pip
-            & $venvPython -m pip install -r $reqFile
+            & $pythonExe -m pip install --upgrade pip
+            & $pythonExe -m pip install -r $reqFile
           }
 
           if (Test-Path "$repoDir\backend\manage.py") {
             Set-Location -Path "$repoDir\backend"
-            & $venvPython manage.py migrate --noinput
-            & $venvPython manage.py collectstatic --noinput
+            & $pythonExe manage.py migrate --noinput
+            & $pythonExe manage.py collectstatic --noinput
           }
 
       - name: Build Frontend (if present)
