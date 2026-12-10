@@ -8,13 +8,15 @@ on:
 jobs:
   deploy:
     runs-on: self-hosted
+    timeout-minutes: 5
     steps:
       - name: Pull latest code on Windows Server
         shell: powershell
         run: |
+          $env:GIT_TERMINAL_PROMPT = "0"
           $repoDir = "C:\EDL Network management Portal\EDL-Network-Management-Portal"
           Set-Location -Path $repoDir
-          git -c safe.directory="*" fetch origin main
+          git -c safe.directory="*" -c credential.helper= fetch origin main
           git -c safe.directory="*" reset --hard origin/main
 
       - name: Install Python dependencies & run migrations
