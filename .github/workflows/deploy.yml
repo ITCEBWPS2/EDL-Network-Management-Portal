@@ -23,9 +23,10 @@ jobs:
         shell: powershell
         run: |
           $repoDir = "C:\EDL Network management Portal\EDL-Network-Management-Portal"
-          $venvDir = "$repoDir\.venv"
-          $venvPython = "$venvDir\Scripts\python.exe"
-
+	  $venvDir = Join-Path $repoDir ".venv"
+          $venvPython = Join-Path $venvDir "Scripts\python.exe"
+          $pythonExe = $venvPython
+          
           if (-not (Test-Path $venvPython)) {
             $sysPython = $null
             $candidates = @(
