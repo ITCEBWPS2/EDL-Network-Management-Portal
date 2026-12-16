@@ -34,6 +34,7 @@ class NetworkInventoryAdmin(admin.ModelAdmin):
         'site_name',
         'connection_name',
         'provider',
+        'provider_sdwan_serial_number',
         'ip_range',
         'gateway_ip',
         'address',

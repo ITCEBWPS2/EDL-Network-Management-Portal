@@ -152,18 +152,34 @@
                     {{ search_result.total_count }} record{{ search_result.total_count|pluralize }} found
                 </span>
                 {% if search_result.searched_ip %}
-                <span class="badge edl-ip-highlight">
-                    Matched IP: {{ search_result.searched_ip }}
-                </span>
-                {% if search_result.is_overlapping_match %}
-                <span class="badge text-bg-light border text-secondary">
-                    Multiple matching CIDRs &mdash; most specific shown first
-                </span>
-                {% endif %}
+                    {% if search_result.total_count and search_result.has_exact_ip_match %}
+                    <span class="badge edl-ip-highlight">
+                        Matched IP: {{ search_result.searched_ip }}
+                    </span>
+                    {% elif search_result.total_count %}
+                    <span class="badge text-bg-light border text-dark">
+                        IP within Subnet: {{ search_result.searched_ip }}
+                    </span>
+                    {% else %}
+                    <span class="badge text-bg-light border text-danger">
+                        Unmatched IP: {{ search_result.searched_ip }}
+                    </span>
+                    {% endif %}
+                    {% if search_result.is_overlapping_match %}
+                    <span class="badge text-bg-light border text-secondary">
+                        Multiple matching CIDRs &mdash; most specific shown first
+                    </span>
+                    {% endif %}
                 {% elif search_result.searched_cidr %}
-                <span class="badge edl-ip-highlight">
-                    Matched CIDR: {{ search_result.searched_cidr }}
-                </span>
+                    {% if search_result.total_count %}
+                    <span class="badge edl-ip-highlight">
+                        Matched CIDR: {{ search_result.searched_cidr }}
+                    </span>
+                    {% else %}
+                    <span class="badge text-bg-light border text-danger">
+                        Unmatched CIDR: {{ search_result.searched_cidr }}
+                    </span>
+                    {% endif %}
                 {% endif %}
             </div>
             {% if page_obj.paginator.count %}
@@ -236,6 +252,13 @@
                                     <code class="{% if record.gateway_matched %}edl-ip-highlight px-2 py-1 rounded{% else %}text-dark{% endif %}">
                                         {{ record.gateway_ip }}
                                     </code>
+                                {% else %}
+                                    <span class="text-muted">&mdash;</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-nowrap">
+                                {% if record.provider_sdwan_serial_number %}
+                                    <code>{{ record.provider_sdwan_serial_number }}</code>
                                 {% else %}
                                     <span class="text-muted">&mdash;</span>
                                 {% endif %}

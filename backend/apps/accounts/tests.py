@@ -429,6 +429,51 @@ class PortalAdministrationAndAuditTests(TestCase):
         self.viewer_user.refresh_from_db()
         self.assertEqual(self.viewer_user.username, 'portal_view_user')
 
+    def test_simple_username_and_password_allowed_with_secure_hashing(self):
+        self.client.force_login(self.admin_user)
+
+        # Create user kasun with simple password kasun (same as username, < 10 chars, lowercase only)
+        create_resp = self.client.post(
+            reverse('portal_admin:user_create'),
+            {
+                'username': 'kasun',
+                'first_name': 'Kasun',
+                'last_name': 'Silva',
+                'email': '',
+                'department': 'NOC',
+                'role': User.Role.ENGINEER,
+                'is_active': 'on',
+                'password1': 'kasun',
+                'password2': 'kasun',
+            },
+        )
+        self.assertRedirects(create_resp, reverse('portal_admin:user_list'))
+        kasun_user = User.objects.get(username='kasun')
+        self.assertEqual(kasun_user.role, User.Role.ENGINEER)
+        # Stored password must be hashed, never plaintext
+        self.assertNotEqual(kasun_user.password, 'kasun')
+        self.assertTrue(kasun_user.password.startswith('pbkdf2_'))
+        self.assertTrue(kasun_user.check_password('kasun'))
+
+        # Admin can reset password to another simple value without complexity errors
+        reset_resp = self.client.post(
+            reverse('portal_admin:user_password', args=[kasun_user.pk]),
+            {'new_password1': '12345', 'new_password2': '12345'},
+        )
+        self.assertRedirects(reset_resp, reverse('portal_admin:user_list'))
+        kasun_user.refresh_from_db()
+        self.assertNotEqual(kasun_user.password, '12345')
+        self.assertTrue(kasun_user.check_password('12345'))
+
+        # Newly created user can sign in with simple password and keeps RBAC boundaries
+        self.client.logout()
+        login_resp = self.client.post(
+            reverse('accounts:login'),
+            {'username': 'kasun', 'password': '12345'},
+        )
+        self.assertRedirects(login_resp, reverse('core:home'))
+        self.assertEqual(self.client.get(reverse('portal_admin:user_list')).status_code, 403)
+
 
 class LoginRateLimitTests(TestCase):
     def setUp(self):

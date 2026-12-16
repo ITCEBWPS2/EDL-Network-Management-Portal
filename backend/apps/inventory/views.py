@@ -1,4 +1,5 @@
 import csv
+import ipaddress
 import uuid
 
 from django.contrib import messages
@@ -42,12 +43,13 @@ TABLE_COLUMNS = (
     ('division', 'Division'),
     ('area_office', 'Area Office'),
     ('district', 'District'),
-    ('site_name', 'Site Name'),
+    ('site_name', 'Site Name / Unit'),
     ('connection_name', 'Circuit ID / Connection Number'),
     ('provider', 'Provider'),
     ('connection_type', 'Connection Type'),
     ('ip_range', 'IP Range / CIDR'),
     ('gateway_ip', 'Gateway IP'),
+    ('provider_sdwan_serial_number', 'Provider/SDWAN Serial Number'),
     ('address', 'Address / Location'),
 )
 
@@ -164,7 +166,40 @@ class NetworkDetailView(LoginRequiredMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['subnet_summary'] = self.object.get_subnet_summary()
-        context['searched_ip'] = self.request.GET.get('matched_ip', '').strip()
+        raw_matched_ip = self.request.GET.get('matched_ip', '').strip()
+        validated_ip = ''
+        ip_match_state = ''
+        if raw_matched_ip:
+            try:
+                parsed_ip = ipaddress.ip_address(raw_matched_ip)
+                validated_ip = str(parsed_ip)
+                record_net = self.object.network_object
+                gw_match = bool(
+                    self.object.gateway_ip
+                    and ipaddress.ip_address(self.object.gateway_ip) == parsed_ip
+                )
+                host_match = bool(
+                    record_net.prefixlen == record_net.max_prefixlen
+                    and record_net.network_address == parsed_ip
+                )
+                from apps.monitoring.models import DeviceInventory
+
+                dev_match = DeviceInventory.objects.filter(
+                    inventory_record=self.object,
+                    is_unmanaged=False,
+                    ip_address=validated_ip,
+                ).exists()
+                if gw_match or host_match or dev_match:
+                    ip_match_state = 'exact'
+                elif parsed_ip in record_net:
+                    ip_match_state = 'subnet'
+                else:
+                    ip_match_state = 'unmatched'
+            except ValueError:
+                validated_ip = ''
+                ip_match_state = ''
+        context['searched_ip'] = validated_ip
+        context['ip_match_state'] = ip_match_state
         context['return_query'] = self.request.GET.get('back', '').strip()
         context['audit_logs'] = self.object.audit_logs.all()[:10]
         context['can_edit'] = self.request.user.has_any_role(User.Role.ADMIN, User.Role.ENGINEER)

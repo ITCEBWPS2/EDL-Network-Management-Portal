@@ -16,7 +16,7 @@ class SiteLocation(models.Model):
     division = models.CharField(max_length=120, db_index=True)
     area_office = models.CharField(max_length=120, db_index=True, verbose_name='Area Office')
     district = models.CharField(max_length=120, db_index=True)
-    site_name = models.CharField(max_length=160, db_index=True)
+    site_name = models.CharField(max_length=160, db_index=True, verbose_name='Site Name / Unit')
     full_address = models.TextField(blank=True, verbose_name='Full Address')
     latitude = models.DecimalField(
         max_digits=9,
@@ -116,7 +116,7 @@ class NetworkInventory(models.Model):
     division = models.CharField(max_length=120, db_index=True)
     area_office = models.CharField(max_length=120, db_index=True, verbose_name='Area Office')
     district = models.CharField(max_length=120, db_index=True)
-    site_name = models.CharField(max_length=160, db_index=True)
+    site_name = models.CharField(max_length=160, db_index=True, verbose_name='Site Name / Unit')
     connection_name = models.CharField(
         max_length=160,
         db_index=True,
@@ -144,6 +144,13 @@ class NetworkInventory(models.Model):
         null=True,
         db_index=True,
         verbose_name='Gateway IP',
+    )
+    provider_sdwan_serial_number = models.CharField(
+        max_length=120,
+        blank=True,
+        default='',
+        db_index=True,
+        verbose_name='Provider/SDWAN Serial Number',
     )
     address = models.TextField(blank=True, verbose_name='Address / Location')
     description = models.TextField(blank=True)

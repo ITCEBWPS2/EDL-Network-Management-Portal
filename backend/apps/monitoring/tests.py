@@ -952,10 +952,13 @@ class ZabbixIntegrationTests(TestCase):
             self.assertNotContains(resp, 'Click any count to filter the Device List below')
             self.assertNotContains(resp, '<th class="text-center">Unknown</th>')
             self.assertEqual([r['code'] for r in resp.context['device_type_breakdown']], ['ROUTER', 'SWITCH', 'PC', 'OTHER'])
-            # No fabricated switch or PC counts from subnet size or unmanaged switches
-            self.assertEqual(resp.context['device_type_counts'][ZabbixHost.DeviceType.ROUTER], 1)
-            self.assertEqual(resp.context['device_type_counts'][ZabbixHost.DeviceType.SWITCH], 0)
-            self.assertEqual(resp.context['device_type_counts'][ZabbixHost.DeviceType.PC], 0)
+            # Registered device_type_counts stay 0 when no DeviceInventory records exist; Zabbix-only counts remain separate
+            self.assertEqual(resp.context['device_type_counts'][DeviceInventory.DeviceType.ROUTER], 0)
+            self.assertEqual(resp.context['device_type_counts'][DeviceInventory.DeviceType.SWITCH], 0)
+            self.assertEqual(resp.context['device_type_counts'][DeviceInventory.DeviceType.PC], 0)
+            self.assertEqual(resp.context['zabbix_type_counts'][ZabbixHost.DeviceType.ROUTER], 1)
+            self.assertEqual(resp.context['zabbix_type_counts'][ZabbixHost.DeviceType.SWITCH], 0)
+            self.assertEqual(resp.context['zabbix_type_counts'][ZabbixHost.DeviceType.PC], 0)
             self.assertEqual(resp.context['connected_hosts'], 1)
             self.assertEqual(resp.context['disconnected_hosts'], 1)
             # Network Connectivity Summary contains no Unknown card or distribution label
@@ -1762,11 +1765,13 @@ class NetworkAlertSystemTests(TestCase):
         self.assertEqual(dash.status_code, 200)
         self.assertEqual(dash.context['registered_total_devices'], 3)
         self.assertEqual(dash.context['total_monitored_devices'], 3)
-        # Zabbix Device Summary counts enabled ZabbixHosts cleanly (1 Router, 0 Switch, 1 PC, 1 Other)
-        self.assertEqual(dash.context['device_type_counts'][ZabbixHost.DeviceType.ROUTER], 1)
-        self.assertEqual(dash.context['device_type_counts'][ZabbixHost.DeviceType.SWITCH], 0)
-        self.assertEqual(dash.context['device_type_counts'][ZabbixHost.DeviceType.PC], 1)
-        self.assertEqual(dash.context['device_type_counts'][ZabbixHost.DeviceType.OTHER], 1)
+        # Device Summary counts registered DeviceInventory records (1 Router, 1 Unmanaged Switch, 1 PC, 0 Other)
+        # and excludes the unregistered ZabbixHost (self.host_router, OTHER)
+        self.assertEqual(dash.context['device_type_counts'][DeviceInventory.DeviceType.ROUTER], 1)
+        self.assertEqual(dash.context['device_type_counts'][DeviceInventory.DeviceType.SWITCH], 1)
+        self.assertEqual(dash.context['device_type_counts'][DeviceInventory.DeviceType.PC], 1)
+        self.assertEqual(dash.context['device_type_counts'][DeviceInventory.DeviceType.OTHER], 0)
+        self.assertEqual(dash.context['zabbix_type_counts'][ZabbixHost.DeviceType.OTHER], 1)
         # Unmanaged switch is Not Monitored, NEVER Disconnected
         self.assertEqual(dash.context['connected_hosts'], 1)
         self.assertEqual(dash.context['disconnected_hosts'], 1)
@@ -2011,6 +2016,10 @@ class NetworkAlertSystemTests(TestCase):
         self.assertEqual(admin_dash.context['registered_connected_total'], 2)
         self.assertEqual(admin_dash.context['registered_disconnected_total'], 1)
         self.assertEqual(admin_dash.context['registered_not_monitored_total'], 3)
+        self.assertEqual(
+            admin_dash.context['device_type_counts'],
+            {'ROUTER': 1, 'SWITCH': 3, 'PC': 1, 'OTHER': 1},
+        )
 
         # Network Engineer & Viewer role isolation checks
         dev_sample = DeviceInventory.objects.get(device_name='QA Floor Unmanaged Switch')

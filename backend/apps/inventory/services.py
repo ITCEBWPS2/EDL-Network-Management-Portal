@@ -36,6 +36,7 @@ SORT_FIELD_MAP = {
     'ip_range': 'ip_range',
     'prefix_length': 'prefix_length',
     'gateway_ip': 'gateway_ip',
+    'provider_sdwan_serial_number': 'provider_sdwan_serial_number',
     'address': 'address',
     'updated_at': 'updated_at',
 }
@@ -80,6 +81,7 @@ class InventorySearchResult:
     search_mode_used: str = 'all'
     has_query_or_filters: bool = False
     is_overlapping_match: bool = False
+    has_exact_ip_match: bool = False
 
     @property
     def total_count(self) -> int:
@@ -136,7 +138,14 @@ def _build_text_query(tokens: Iterable[str], search_type: str) -> Q:
     if search_type == 'location':
         fields = ('division', 'area_office', 'district', 'site_name', 'address')
     elif search_type == 'connection':
-        fields = ('connection_name', 'provider', 'connection_type', 'gateway_ip', 'description')
+        fields = (
+            'connection_name',
+            'provider',
+            'connection_type',
+            'gateway_ip',
+            'provider_sdwan_serial_number',
+            'description',
+        )
     else:
         fields = (
             'division',
@@ -148,6 +157,7 @@ def _build_text_query(tokens: Iterable[str], search_type: str) -> Q:
             'connection_type',
             'ip_range',
             'gateway_ip',
+            'provider_sdwan_serial_number',
             'address',
             'description',
         )
@@ -247,6 +257,41 @@ def build_site_hierarchy_payload(*, include_inventory_fallback: bool = False) ->
     return entries
 
 
+def _find_linked_inventory_pks_for_text(tokens: list[str], search_type: str) -> list:
+    """
+    Resolve NetworkInventory PKs linked from DeviceInventory or ZabbixHostMapping
+    without cross-collection joins so search never produces duplicate rows.
+    """
+    if not tokens or search_type not in {'all', 'connection'}:
+        return []
+
+    from apps.monitoring.models import DeviceInventory, ZabbixHost, ZabbixHostMapping
+
+    inv_pks: set = set()
+
+    dev_q = Q()
+    for token in tokens:
+        dev_q &= Q(device_name__icontains=token) | Q(description__icontains=token)
+    for inv_id in DeviceInventory.objects.filter(
+        inventory_record_id__isnull=False
+    ).filter(dev_q).values_list('inventory_record_id', flat=True):
+        inv_pks.add(inv_id)
+
+    if search_type == 'all':
+        host_q = Q()
+        for token in tokens:
+            host_q &= Q(display_name__icontains=token) | Q(host_code__icontains=token)
+        matched_host_ids = list(ZabbixHost.objects.filter(host_q).values_list('pk', flat=True))
+        if matched_host_ids:
+            for inv_id in ZabbixHostMapping.objects.filter(
+                inventory_record_id__isnull=False,
+                zabbix_host_id__in=matched_host_ids,
+            ).values_list('inventory_record_id', flat=True):
+                inv_pks.add(inv_id)
+
+    return list(inv_pks)
+
+
 def search_network_inventory(
     *,
     query: str = '',
@@ -297,16 +342,34 @@ def search_network_inventory(
         target_version = ip_obj.version if ip_obj is not None else net_obj.version
         candidates = queryset.filter(ip_version=target_version)
 
+        device_exact_inv_pks: set = set()
+        if ip_obj is not None:
+            from apps.monitoring.models import DeviceInventory
+
+            device_exact_inv_pks = set(
+                DeviceInventory.objects.filter(
+                    inventory_record_id__isnull=False,
+                    is_unmanaged=False,
+                    ip_address=str(ip_obj),
+                ).values_list('inventory_record_id', flat=True)
+            )
+
         matched: list[NetworkInventory] = []
         for record in candidates:
             record_net = ipaddress.ip_network(record.ip_range, strict=False)
             if ip_obj is not None:
                 in_subnet = ip_obj in record_net
                 gw_match = bool(record.gateway_ip and ipaddress.ip_address(record.gateway_ip) == ip_obj)
-                if in_subnet or gw_match:
+                host_match = bool(
+                    record_net.prefixlen == record_net.max_prefixlen
+                    and record_net.network_address == ip_obj
+                )
+                device_ip_match = record.pk in device_exact_inv_pks
+                if in_subnet or gw_match or device_ip_match:
                     record.matched_ip = str(ip_obj)
                     record.gateway_matched = gw_match
                     record.subnet_matched = in_subnet
+                    record.exact_ip_matched = gw_match or host_match or device_ip_match
                     record._match_rank = (0 if in_subnet else 1, -record_net.prefixlen, record.site_name.lower())
                     matched.append(record)
             else:
@@ -329,6 +392,10 @@ def search_network_inventory(
         if sort:
             matched = _sort_records_python(matched, sort)
 
+        has_exact_ip_match = bool(
+            ip_obj is not None and any(getattr(r, 'exact_ip_matched', False) for r in matched)
+        )
+
         return InventorySearchResult(
             records=matched,
             searched_ip=str(ip_obj) if ip_obj is not None else None,
@@ -336,10 +403,14 @@ def search_network_inventory(
             search_mode_used='ip' if ip_obj is not None else 'cidr',
             has_query_or_filters=True,
             is_overlapping_match=len(matched) > 1,
+            has_exact_ip_match=has_exact_ip_match,
         )
 
     tokens = clean_query.split()
     text_q = _build_text_query(tokens, clean_type)
+    linked_inv_pks = _find_linked_inventory_pks_for_text(tokens, clean_type)
+    if linked_inv_pks:
+        text_q = text_q | Q(pk__in=linked_inv_pks)
     ordered_qs = _apply_queryset_sort(queryset.filter(text_q), sort)
     return InventorySearchResult(
         records=ordered_qs,

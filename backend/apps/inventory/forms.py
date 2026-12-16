@@ -21,7 +21,7 @@ class NetworkSearchForm(forms.Form):
         widget=forms.TextInput(
             attrs={
                 'class': 'form-control form-control-lg',
-                'placeholder': 'Search IP (e.g. 10.238.x.x), Circuit ID, or Location',
+                'placeholder': 'Search IP (e.g. 10.238.x.x), Circuit ID, Serial Number, or Location',
                 'autocomplete': 'off',
             }
         ),
@@ -177,19 +177,21 @@ class NetworkInventoryForm(forms.ModelForm):
             'connection_type',
             'ip_range',
             'gateway_ip',
+            'provider_sdwan_serial_number',
             'description',
         ]
         labels = {
             'division': 'Division',
             'area_office': 'Area Office',
             'district': 'District',
-            'site_name': 'Site Name',
+            'site_name': 'Site Name / Unit',
             'address': 'Full Address / Location',
             'connection_name': 'Circuit ID / Connection Number',
             'provider': 'ISP / Provider',
             'connection_type': 'Connection Type',
             'ip_range': 'IP Range / CIDR',
             'gateway_ip': 'Gateway IP',
+            'provider_sdwan_serial_number': 'Provider/SDWAN Serial Number',
             'description': 'Description / Notes',
         }
         error_messages = {
@@ -212,6 +214,9 @@ class NetworkInventoryForm(forms.ModelForm):
             'connection_type': forms.Select(attrs={'class': 'form-select'}),
             'ip_range': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'e.g. 10.238.0.0/24'}),
             'gateway_ip': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'e.g. 10.238.0.1'}),
+            'provider_sdwan_serial_number': forms.TextInput(
+                attrs={'class': 'form-control', 'placeholder': 'e.g. SDWAN-SN-001234 (optional)'}
+            ),
             'description': forms.Textarea(
                 attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Optional circuit notes or operational remarks'}
             ),
@@ -219,6 +224,7 @@ class NetworkInventoryForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['provider_sdwan_serial_number'].required = False
         # Guarantee Connection Type dropdown displays ONLY the 6 approved technology choices
         self.fields['connection_type'].choices = list(NetworkInventory.ConnectionType.choices)
         self.legacy_connection_type = None
@@ -242,9 +248,20 @@ class NetworkInventoryForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
 
-        for text_field in ('division', 'area_office', 'district', 'site_name', 'connection_name', 'provider', 'address'):
+        for text_field in (
+            'division',
+            'area_office',
+            'district',
+            'site_name',
+            'connection_name',
+            'provider',
+            'provider_sdwan_serial_number',
+            'address',
+        ):
             if text_field in cleaned and isinstance(cleaned[text_field], str):
                 cleaned[text_field] = cleaned[text_field].strip()
+        if cleaned.get('provider_sdwan_serial_number') is None:
+            cleaned['provider_sdwan_serial_number'] = ''
 
         raw_cidr = (cleaned.get('ip_range') or '').strip()
         parsed_net = None
@@ -380,7 +397,7 @@ class LocationFilterForm(forms.Form):
         widget=forms.TextInput(
             attrs={
                 'class': 'form-control',
-                'placeholder': 'Search site name, Area Office, district, or address...',
+                'placeholder': 'Search site name / unit, Area Office, district, or address...',
                 'autocomplete': 'off',
                 'data-location-filter': 'q',
             }

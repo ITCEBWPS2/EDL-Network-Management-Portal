@@ -1494,11 +1494,17 @@ def get_monitoring_dashboard_summary() -> dict:
             else:
                 dev.monitoring_badge = ('Not Monitored', 'light border text-dark')
 
-    # Zabbix-only Device Summary KPI counts (strictly enabled ZabbixHosts)
+    # Zabbix-only host counts (used for unclassified Zabbix host indicator only)
     zabbix_type_counts = {code: 0 for code, _ in ZabbixHost.DeviceType.choices}
     for host in enabled_hosts:
         dtype = host.device_type if host.device_type in zabbix_type_counts else ZabbixHost.DeviceType.OTHER
         zabbix_type_counts[dtype] += 1
+
+    # Registered Device Summary totals strictly across DeviceInventory records (managed + unmanaged)
+    registered_type_counts = {
+        code: breakdown_map[code]['total_registered']
+        for code, _ in DeviceInventory.DeviceType.choices
+    }
 
     device_type_breakdown = [breakdown_map[code] for code, _ in DeviceInventory.DeviceType.choices]
     registered_connected_total = sum(r['connected'] for r in device_type_breakdown)
@@ -1548,7 +1554,8 @@ def get_monitoring_dashboard_summary() -> dict:
         'available_hosts': connected_hosts,
         'unavailable_hosts': disconnected_hosts,
         'unknown_hosts': unknown_connectivity_hosts,
-        'device_type_counts': zabbix_type_counts,
+        'device_type_counts': registered_type_counts,
+        'zabbix_type_counts': zabbix_type_counts,
         'device_type_breakdown': device_type_breakdown,
         'registered_connected_total': registered_connected_total,
         'registered_disconnected_total': registered_disconnected_total,

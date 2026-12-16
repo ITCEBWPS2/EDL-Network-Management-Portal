@@ -67,7 +67,7 @@ class PortalUserCreateForm(UserCreationForm):
                 'maxlength': '10',
                 'pattern': '[A-Za-z0-9]{1,10}',
                 'autocomplete': 'off',
-                'placeholder': 'e.g. opsuser01',
+                'placeholder': 'e.g. kasun or opsuser01',
                 'title': 'Maximum 10 characters using English letters (A-Z, a-z) and numbers (0-9) only.',
             }
         ),
@@ -87,8 +87,14 @@ class PortalUserCreateForm(UserCreationForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['password1'].widget.attrs.update({'class': 'form-control', 'autocomplete': 'new-password'})
-        self.fields['password2'].widget.attrs.update({'class': 'form-control', 'autocomplete': 'new-password'})
+        self.fields['password1'].help_text = 'Enter any password (simple passwords such as the username are allowed).'
+        self.fields['password2'].help_text = 'Re-enter the same password to confirm.'
+        self.fields['password1'].widget.attrs.update(
+            {'class': 'form-control', 'autocomplete': 'new-password', 'placeholder': 'Enter password'}
+        )
+        self.fields['password2'].widget.attrs.update(
+            {'class': 'form-control', 'autocomplete': 'new-password', 'placeholder': 'Confirm password'}
+        )
 
     def clean_username(self):
         username = self.cleaned_data.get('username') or ''
@@ -120,12 +126,18 @@ class PortalUserEditForm(forms.ModelForm):
 
 
 class PortalAdminSetPasswordForm(SetPasswordForm):
-    """Admin-only password reset form leveraging Django's built-in password validators and hashing."""
+    """Admin-only password reset form allowing simple internal passwords while preserving secure Django hashing."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['new_password1'].widget.attrs.update({'class': 'form-control', 'autocomplete': 'new-password'})
-        self.fields['new_password2'].widget.attrs.update({'class': 'form-control', 'autocomplete': 'new-password'})
+        self.fields['new_password1'].help_text = 'Enter any new password (simple passwords are allowed).'
+        self.fields['new_password2'].help_text = 'Re-enter the new password to confirm.'
+        self.fields['new_password1'].widget.attrs.update(
+            {'class': 'form-control', 'autocomplete': 'new-password', 'placeholder': 'Enter new password'}
+        )
+        self.fields['new_password2'].widget.attrs.update(
+            {'class': 'form-control', 'autocomplete': 'new-password', 'placeholder': 'Confirm new password'}
+        )
 
 
 class PortalAuditLogFilterForm(forms.Form):
