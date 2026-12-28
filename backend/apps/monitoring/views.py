@@ -37,6 +37,7 @@ from .models import (
 )
 from .services import (
     acknowledge_network_alert,
+    expire_user_backlog_on_popup_reenable,
     filter_monitored_hosts,
     filter_network_alerts,
     get_monitoring_dashboard_summary,
@@ -664,7 +665,13 @@ class NotificationFeedAPIView(LoginRequiredMixin, View):
 
     def get(self, request, *args, **kwargs):
         trigger_sync = request.GET.get('poll', '0') == '1'
-        payload = get_user_notifications_payload(request.user, trigger_sync=trigger_sync)
+        raw_active_ids = (request.GET.get('active_ids') or '').strip()
+        active_popup_ids = [item.strip() for item in raw_active_ids.split(',') if item.strip()][:20]
+        payload = get_user_notifications_payload(
+            request.user,
+            trigger_sync=trigger_sync,
+            active_popup_ids=active_popup_ids,
+        )
         return JsonResponse(payload)
 
 
@@ -720,6 +727,7 @@ class NotificationPreferenceUpdateView(LoginRequiredMixin, View):
 
     def post(self, request, *args, **kwargs):
         pref = NotificationPreference.for_user(request.user)
+        was_popup_enabled = pref.popup_enabled
         if request.content_type == 'application/json':
             try:
                 data = json.loads(request.body.decode('utf-8') or '{}')
@@ -735,6 +743,8 @@ class NotificationPreferenceUpdateView(LoginRequiredMixin, View):
             val = data.get('popup_enabled')
             pref.popup_enabled = val if isinstance(val, bool) else str(val).lower() in {'1', 'true', 'yes', 'on'}
         pref.save()
+        if not was_popup_enabled and pref.popup_enabled:
+            expire_user_backlog_on_popup_reenable(request.user)
         return JsonResponse(
             {
                 'ok': True,
