@@ -1,4 +1,5 @@
 from datetime import timedelta
+import re
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -249,12 +250,21 @@ class DeviceConnectivityReportTests(TestCase):
         self.assertEqual(pdf_resp['Content-Type'], 'application/pdf')
         self.assertTrue(pdf_resp.content.startswith(b'%PDF-'))
         pdf_text = pdf_resp.content.decode('latin1', errors='ignore')
-        self.assertIn('District: Gampaha', pdf_text)
+        rendered_pdf_text = re.sub(
+            r'\s+',
+            ' ',
+            ' '.join(
+                chunk.replace(r'\(', '(').replace(r'\)', ')')
+                for chunk in re.findall(r'\(((?:\\.|[^\\)])*)\)', pdf_text)
+            ),
+        )
+        self.assertIn('District: Gampaha', rendered_pdf_text)
         self.assertNotIn('Current-Status Snapshot', pdf_text)
+        self.assertNotIn('Current-Status Snapshot', rendered_pdf_text)
         self.assertNotIn('Mode: Current-Status Snapshot', pdf_text)
-        self.assertIn('Kaduwela Office PC', pdf_text)
-        self.assertIn('Kaduwela UPS Controller', pdf_text)
-        self.assertNotIn('Horana WAN Router', pdf_text)
+        self.assertIn('Kaduwela Office PC', rendered_pdf_text)
+        self.assertIn('Kaduwela UPS Controller', rendered_pdf_text)
+        self.assertNotIn('Horana WAN Router', rendered_pdf_text)
 
         self.assertTrue(
             PortalAuditLog.objects.filter(

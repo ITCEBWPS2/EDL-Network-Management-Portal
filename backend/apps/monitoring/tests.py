@@ -1625,7 +1625,7 @@ class NetworkAlertSystemTests(TestCase):
 
         # Dashboard renders updated alerts.js cache-buster and popup ack endpoint
         dash_resp = self.client.get(reverse('monitoring:dashboard'))
-        self.assertContains(dash_resp, 'alerts.js?v=20261208b')
+        self.assertContains(dash_resp, 'alerts.js?v=20261228h')
         self.assertContains(dash_resp, reverse('monitoring:notification_popup_delivered'))
         self.assertContains(dash_resp, 'name="csrf-token"')
 
