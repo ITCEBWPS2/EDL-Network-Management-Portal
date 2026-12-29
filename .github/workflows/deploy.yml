@@ -72,7 +72,7 @@ jobs:
             throw "Django system check failed."
           }
 
-          & $pythonExe manage.py collectstatic --noinput
+          & $pythonExe manage.py collectstatic --noinput --clear
           if ($LASTEXITCODE -ne 0) {
             throw "Collectstatic failed."
           }
