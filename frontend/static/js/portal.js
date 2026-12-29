@@ -1,4 +1,79 @@
 document.addEventListener('DOMContentLoaded', function () {
+    const appShell = document.getElementById('edlAppShell');
+    const sidebarToggleBtn = document.getElementById('edlSidebarToggle');
+    const sidebarHideBtn = document.getElementById('edlSidebarHideBtn');
+    const sidebarBackdrop = document.getElementById('edlSidebarBackdrop');
+    const sidebarToggleLabel = sidebarToggleBtn ? sidebarToggleBtn.querySelector('[data-sidebar-toggle-label]') : null;
+
+    if (appShell && sidebarToggleBtn) {
+        function isDesktopViewport() {
+            return window.innerWidth >= 992;
+        }
+
+        function syncSidebarUiState() {
+            const desktop = isDesktopViewport();
+            const isVisible = desktop
+                ? !appShell.classList.contains('edl-shell--sidebar-collapsed')
+                : appShell.classList.contains('edl-shell--mobile-nav-open');
+
+            sidebarToggleBtn.setAttribute('aria-expanded', isVisible ? 'true' : 'false');
+            if (sidebarToggleLabel) {
+                sidebarToggleLabel.textContent = isVisible ? 'Hide Menu' : 'Menu';
+            }
+        }
+
+        function notifyLayoutResize() {
+            setTimeout(function () {
+                window.dispatchEvent(new Event('resize'));
+            }, 260);
+        }
+
+        function toggleSidebar() {
+            if (isDesktopViewport()) {
+                const collapsed = appShell.classList.toggle('edl-shell--sidebar-collapsed');
+                try {
+                    localStorage.setItem('edlSidebarCollapsed', collapsed ? '1' : '0');
+                } catch (e) {}
+            } else {
+                appShell.classList.toggle('edl-shell--mobile-nav-open');
+            }
+            syncSidebarUiState();
+            notifyLayoutResize();
+        }
+
+        function closeMobileOrHideSidebar() {
+            if (isDesktopViewport()) {
+                appShell.classList.add('edl-shell--sidebar-collapsed');
+                try {
+                    localStorage.setItem('edlSidebarCollapsed', '1');
+                } catch (e) {}
+            } else {
+                appShell.classList.remove('edl-shell--mobile-nav-open');
+            }
+            syncSidebarUiState();
+            notifyLayoutResize();
+        }
+
+        sidebarToggleBtn.addEventListener('click', toggleSidebar);
+        if (sidebarHideBtn) {
+            sidebarHideBtn.addEventListener('click', closeMobileOrHideSidebar);
+        }
+        if (sidebarBackdrop) {
+            sidebarBackdrop.addEventListener('click', function () {
+                appShell.classList.remove('edl-shell--mobile-nav-open');
+                syncSidebarUiState();
+            });
+        }
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && appShell.classList.contains('edl-shell--mobile-nav-open')) {
+                appShell.classList.remove('edl-shell--mobile-nav-open');
+                syncSidebarUiState();
+            }
+        });
+        window.addEventListener('resize', syncSidebarUiState);
+        syncSidebarUiState();
+    }
+
     const toggleBtn = document.querySelector('[data-password-toggle]');
     if (toggleBtn) {
         const targetId = toggleBtn.getAttribute('data-password-toggle');

@@ -2,7 +2,7 @@ import ipaddress
 import logging
 import re
 import threading
-from datetime import datetime, time as dt_time, timezone as dt_timezone
+from datetime import datetime, time as dt_time, timedelta, timezone as dt_timezone
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -903,8 +903,9 @@ def sync_zabbix_inventory(*, user=None, client: ZabbixClient | None = None) -> Z
     if missing_active_alerts:
         try:
             recoveries = zbx.fetch_event_recoveries([a.zabbix_event_id for a in missing_active_alerts])
-        except (ZabbixConnectionError, ZabbixAPIError, ZabbixAuthenticationError):
+        except (ZabbixConnectionError, ZabbixAPIError, ZabbixAuthenticationError) as exc:
             # Never fabricate recovery events if Zabbix recovery check fails
+            logger.warning('Zabbix recovery lookup failed during sync: %s', exc)
             recoveries = {}
 
         for alert in missing_active_alerts:
@@ -1172,15 +1173,99 @@ def serialize_notification_item(notif: UserAlertNotification, *, can_acknowledge
     }
 
 
-def get_user_notifications_payload(user, *, trigger_sync: bool = False) -> dict:
+POPUP_BATCH_LIMIT = 4
+NOTIFICATION_CENTER_FEED_LIMIT = 30
+DEFAULT_POPUP_MAX_AGE_MINUTES = 60
+
+
+def _get_popup_max_age_minutes() -> int:
+    raw = getattr(settings, 'ALERT_POPUP_MAX_AGE_MINUTES', DEFAULT_POPUP_MAX_AGE_MINUTES)
+    try:
+        return max(5, int(raw))
+    except (TypeError, ValueError):
+        return DEFAULT_POPUP_MAX_AGE_MINUTES
+
+
+def _sanitize_sync_error_message(message: str) -> str:
+    clean = (message or '').strip()
+    token = getattr(settings, 'ZABBIX_API_TOKEN', '') or ''
+    if token and token in clean:
+        clean = clean.replace(token, '[REDACTED]')
+    return clean[:240]
+
+
+def expire_stale_and_orphaned_popups(
+    *,
+    user=None,
+    max_age_minutes: int | None = None,
+    now: datetime | None = None,
+) -> int:
     """
-    Return unread count, recent notifications, and undelivered popup events for the given user,
-    strictly filtered to Router-related alerts.
+    Expire only the transient popup_delivered flag for notifications that are either older
+    than the popup freshness threshold or attached to deleted/non-router hosts.
+    Never deletes records or alters is_read / Alert History state.
+    """
+    age_mins = _get_popup_max_age_minutes() if max_age_minutes is None else max(1, int(max_age_minutes))
+    reference_now = now or timezone.now()
+    cutoff = reference_now - timedelta(minutes=age_mins)
+
+    qs = UserAlertNotification.objects.filter(popup_delivered=False).select_related('alert', 'alert__zabbix_host')
+    if user is not None:
+        qs = qs.filter(user=user)
+
+    expire_pks = []
+    for notif in qs:
+        alert = notif.alert
+        host = alert.zabbix_host if alert is not None else None
+        is_stale = notif.created_at < cutoff
+        is_orphan_or_non_router = (
+            alert is None
+            or host is None
+            or host.device_type != ZabbixHost.DeviceType.ROUTER
+        )
+        if is_stale or is_orphan_or_non_router:
+            expire_pks.append(notif.pk)
+
+    if not expire_pks:
+        return 0
+    return UserAlertNotification.objects.filter(pk__in=expire_pks, popup_delivered=False).update(popup_delivered=True)
+
+
+def expire_user_backlog_on_popup_reenable(user, *, grace_seconds: int = 300) -> int:
+    """
+    When a user re-enables popup notifications, expire older undelivered popup backlog
+    while preserving is_read and leaving brand-new alerts eligible.
+    """
+    cutoff = timezone.now() - timedelta(seconds=max(0, int(grace_seconds)))
+    stale_pks = list(
+        UserAlertNotification.objects.filter(
+            user=user,
+            popup_delivered=False,
+            created_at__lt=cutoff,
+        ).values_list('pk', flat=True)
+    )
+    if not stale_pks:
+        return 0
+    return UserAlertNotification.objects.filter(pk__in=stale_pks, popup_delivered=False).update(popup_delivered=True)
+
+
+def get_user_notifications_payload(
+    user,
+    *,
+    trigger_sync: bool = False,
+    active_popup_ids: list | None = None,
+) -> dict:
+    """
+    Return unread count, up to 30 recent router notifications, and up to 4 FIFO undelivered
+    popup events for the given user, along with sanitized sync status metadata.
     """
     if trigger_sync:
         ensure_periodic_zabbix_sync(user=user)
 
+    expire_stale_and_orphaned_popups(user=user)
+
     pref = NotificationPreference.for_user(user)
+    alert_settings = AlertNotificationSettings.get_solo()
     can_ack = user.has_any_role(User.Role.ADMIN, User.Role.ENGINEER)
 
     base_qs = (
@@ -1198,25 +1283,53 @@ def get_user_notifications_payload(user, *, trigger_sync: bool = False) -> dict:
     )
 
     unread_count = base_qs.filter(is_read=False).count()
-    recent = [serialize_notification_item(n, can_acknowledge=can_ack) for n in base_qs[:15]]
+    recent = [
+        serialize_notification_item(n, can_acknowledge=can_ack)
+        for n in base_qs[:NOTIFICATION_CENTER_FEED_LIMIT]
+    ]
+
+    clean_active_pks = []
+    if active_popup_ids:
+        seen_pks = set()
+        for raw_id in active_popup_ids[:20]:
+            parsed_id = parse_pk(raw_id)
+            if parsed_id is not None and parsed_id not in seen_pks:
+                seen_pks.add(parsed_id)
+                clean_active_pks.append(parsed_id)
 
     new_popups: list[dict] = []
+    pending_popup_count = 0
+    overflow_popup_count = 0
     if pref.popup_enabled:
-        undelivered = list(base_qs.filter(popup_delivered=False).order_by('created_at', 'pk')[:25])
+        pending_qs = base_qs.filter(popup_delivered=False).order_by('created_at', 'pk')
+        pending_popup_count = pending_qs.count()
+        eligible_qs = pending_qs.exclude(pk__in=clean_active_pks) if clean_active_pks else pending_qs
+        eligible_count = eligible_qs.count() if clean_active_pks else pending_popup_count
+        undelivered = list(eligible_qs[:POPUP_BATCH_LIMIT])
         if undelivered:
-            # Leave popup_delivered=False until the browser confirms toast rendering via POST
+            # Leave popup_delivered=False until the browser confirms rendering/interaction via POST
             new_popups = [serialize_notification_item(n, can_acknowledge=can_ack) for n in undelivered]
+        overflow_popup_count = max(0, eligible_count - len(undelivered))
 
     latest_sync = ZabbixSyncStatus.objects.order_by('-synced_at', '-pk').first()
+    sync_error_message = ''
+    if latest_sync and latest_sync.status != ZabbixSyncStatus.Status.CONNECTED:
+        sync_error_message = _sanitize_sync_error_message(latest_sync.message)
+
     return {
         'unread_count': unread_count,
         'recent': recent,
         'new_popups': new_popups,
+        'pending_popup_count': pending_popup_count,
+        'overflow_popup_count': overflow_popup_count,
+        'poll_interval_seconds': alert_settings.poll_interval_seconds,
         'popup_ack_url': reverse('monitoring:notification_popup_delivered'),
         'sound_enabled': pref.sound_enabled,
         'popup_enabled': pref.popup_enabled,
         'server_status': latest_sync.get_status_display() if latest_sync else 'Not Synced',
         'server_status_code': latest_sync.status if latest_sync else 'UNKNOWN',
+        'sync_error_message': sync_error_message,
+        'last_synced_at': timezone.localtime(latest_sync.synced_at).strftime('%Y-%m-%d %H:%M:%S') if latest_sync else None,
     }
 
 

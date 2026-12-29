@@ -1625,7 +1625,7 @@ class NetworkAlertSystemTests(TestCase):
 
         # Dashboard renders updated alerts.js cache-buster and popup ack endpoint
         dash_resp = self.client.get(reverse('monitoring:dashboard'))
-        self.assertContains(dash_resp, 'alerts.js?v=20261208b')
+        self.assertContains(dash_resp, 'alerts.js?v=20261228h')
         self.assertContains(dash_resp, reverse('monitoring:notification_popup_delivered'))
         self.assertContains(dash_resp, 'name="csrf-token"')
 
@@ -2520,7 +2520,9 @@ class IndependentRouterPopupLifecycleTests(TestCase):
         self.assertContains(dash_resp, 'id="edlNotificationCenter"')
         self.assertContains(dash_resp, 'id="edlAlertToastContainer"')
         self.assertContains(dash_resp, reverse('monitoring:notification_popup_delivered'))
-        self.assertContains(dash_resp, 'alerts.js?v=20261208b')
+        self.assertContains(dash_resp, 'id="edlSyncStatusNotice"')
+        self.assertContains(dash_resp, 'id="edlNotifErrorDot"')
+        self.assertContains(dash_resp, 'alerts.js?v=20261228h')
 
         alerts_js = (Path(settings.FRONTEND_DIR) / 'static' / 'js' / 'alerts.js').read_text(encoding='utf-8')
         self.assertIn("'Disconnected'", alerts_js)
@@ -2530,6 +2532,10 @@ class IndependentRouterPopupLifecycleTests(TestCase):
         self.assertIn('text-bg-danger', alerts_js)
         self.assertIn('text-bg-success', alerts_js)
         self.assertIn('item.severity', alerts_js)
+        self.assertIn('MAX_VISIBLE_POPUPS = 4', alerts_js)
+        self.assertIn('RECOVERY_AUTO_DISMISS_MS = 12000', alerts_js)
+        self.assertIn('visibilitychange', alerts_js)
+        self.assertNotIn('edl_shown_popup_keys', alerts_js)
         self.assertNotIn('`${item.severity} Router Alert`', alerts_js)
 
         # Create a legacy non-router unread notification + one real router notification
@@ -2662,3 +2668,270 @@ class IndependentRouterPopupLifecycleTests(TestCase):
         self.assertIn((str(r1_alert.pk), 'PROBLEM'), notif_types)
         self.assertIn((str(r1_alert.pk), 'RECOVERY'), notif_types)
         self.assertIn((str(new_alert.pk), 'PROBLEM'), notif_types)
+
+    def test_fifo_four_item_batch_drain_recent_limit_and_active_ids(self):
+        router_host = ZabbixHost.objects.create(
+            zabbix_host_id='8101',
+            host_code='queue-router-01',
+            display_name='Queue_Router_01',
+            primary_ip='10.238.220.1',
+            device_type=ZabbixHost.DeviceType.ROUTER,
+        )
+        base_time = timezone.now() - timedelta(minutes=20)
+        created_notifs = []
+        for idx in range(10):
+            alert = NetworkAlert.objects.create(
+                zabbix_event_id=f'8800{idx}',
+                zabbix_host=router_host,
+                device_name=f'Queue_Router_{idx:02d}',
+                ip_address='10.238.220.1',
+                problem_description='ICMP: Unavailable by ICMP ping',
+                severity=ZabbixProblem.Severity.HIGH,
+                alert_category=NetworkAlert.Category.CRITICAL,
+                status=NetworkAlert.Status.ACTIVE,
+                detected_at=base_time + timedelta(seconds=idx * 10),
+            )
+            notif = UserAlertNotification.objects.create(
+                user=self.admin_user,
+                alert=alert,
+                notification_type=UserAlertNotification.NotificationType.PROBLEM,
+                is_read=False,
+                popup_delivered=False,
+            )
+            UserAlertNotification.objects.filter(pk=notif.pk).update(
+                created_at=base_time + timedelta(seconds=idx * 10)
+            )
+            created_notifs.append(notif)
+
+        self.client.force_login(self.admin_user)
+
+        # Batch 1 returns first 4 FIFO items cleanly with overflow count = 6
+        feed1 = self.client.get(reverse('monitoring:notification_feed')).json()
+        self.assertEqual(len(feed1['new_popups']), 4)
+        self.assertEqual(feed1['pending_popup_count'], 10)
+        self.assertEqual(feed1['overflow_popup_count'], 6)
+        self.assertEqual(
+            [p['device_name'] for p in feed1['new_popups']],
+            ['Queue_Router_00', 'Queue_Router_01', 'Queue_Router_02', 'Queue_Router_03'],
+        )
+        self.assertEqual(feed1['unread_count'], 10)
+
+        # Passing active_ids skips currently mounted popups without marking them delivered
+        active_ids_qs = ','.join(p['notification_id'] for p in feed1['new_popups'])
+        feed_with_active = self.client.get(
+            f"{reverse('monitoring:notification_feed')}?active_ids={active_ids_qs}"
+        ).json()
+        self.assertEqual(
+            [p['device_name'] for p in feed_with_active['new_popups']],
+            ['Queue_Router_04', 'Queue_Router_05', 'Queue_Router_06', 'Queue_Router_07'],
+        )
+        self.assertEqual(
+            UserAlertNotification.objects.filter(user=self.admin_user, popup_delivered=False).count(),
+            10,
+        )
+
+        # Acknowledge batch 1 -> batch 2 delivers items 4..7
+        ack_url = reverse('monitoring:notification_popup_delivered')
+        self.client.post(
+            ack_url,
+            data=json.dumps({'notification_ids': [p['notification_id'] for p in feed1['new_popups']]}),
+            content_type='application/json',
+        )
+        feed2 = self.client.get(reverse('monitoring:notification_feed')).json()
+        self.assertEqual(
+            [p['device_name'] for p in feed2['new_popups']],
+            ['Queue_Router_04', 'Queue_Router_05', 'Queue_Router_06', 'Queue_Router_07'],
+        )
+        self.assertEqual(feed2['pending_popup_count'], 6)
+        self.assertEqual(feed2['overflow_popup_count'], 2)
+
+        # Acknowledge batch 2 -> batch 3 delivers remaining items 8..9
+        self.client.post(
+            ack_url,
+            data=json.dumps({'notification_ids': [p['notification_id'] for p in feed2['new_popups']]}),
+            content_type='application/json',
+        )
+        feed3 = self.client.get(reverse('monitoring:notification_feed')).json()
+        self.assertEqual(
+            [p['device_name'] for p in feed3['new_popups']],
+            ['Queue_Router_08', 'Queue_Router_09'],
+        )
+        self.assertEqual(feed3['pending_popup_count'], 2)
+        self.assertEqual(feed3['overflow_popup_count'], 0)
+
+        # Unread status remains preserved for all 10 alerts
+        self.assertEqual(feed3['unread_count'], 10)
+
+    def test_notification_center_returns_up_to_30_recent_items(self):
+        router_host = ZabbixHost.objects.create(
+            zabbix_host_id='8102',
+            host_code='recent-router-01',
+            display_name='Recent_Router_01',
+            primary_ip='10.238.220.2',
+            device_type=ZabbixHost.DeviceType.ROUTER,
+        )
+        now = timezone.now()
+        for idx in range(34):
+            alert = NetworkAlert.objects.create(
+                zabbix_event_id=f'8810{idx}',
+                zabbix_host=router_host,
+                device_name=f'Recent_Router_{idx:02d}',
+                ip_address='10.238.220.2',
+                problem_description='ICMP: Unavailable by ICMP ping',
+                severity=ZabbixProblem.Severity.HIGH,
+                status=NetworkAlert.Status.ACTIVE,
+                detected_at=now - timedelta(minutes=1),
+            )
+            UserAlertNotification.objects.create(
+                user=self.admin_user,
+                alert=alert,
+                notification_type=UserAlertNotification.NotificationType.PROBLEM,
+                is_read=False,
+                popup_delivered=True,
+            )
+
+        self.client.force_login(self.admin_user)
+        feed = self.client.get(reverse('monitoring:notification_feed')).json()
+        self.assertEqual(len(feed['recent']), 30)
+        self.assertEqual(feed['unread_count'], 34)
+
+    def test_stale_orphan_and_preference_reenable_preserve_history_and_unread(self):
+        router_host = ZabbixHost.objects.create(
+            zabbix_host_id='8103',
+            host_code='stale-router-01',
+            display_name='Stale_Router_01',
+            primary_ip='10.238.220.3',
+            device_type=ZabbixHost.DeviceType.ROUTER,
+        )
+        deleted_host = ZabbixHost.objects.create(
+            zabbix_host_id='8104',
+            host_code='deleted-router-02',
+            display_name='Deleted_Router_02',
+            primary_ip='10.238.220.4',
+            device_type=ZabbixHost.DeviceType.ROUTER,
+        )
+        now = timezone.now()
+
+        # 1. Stale router notification (2 hours old)
+        stale_alert = NetworkAlert.objects.create(
+            zabbix_event_id='88201',
+            zabbix_host=router_host,
+            device_name='Stale_Router_01',
+            ip_address='10.238.220.3',
+            problem_description='Old outage',
+            severity=ZabbixProblem.Severity.HIGH,
+            status=NetworkAlert.Status.ACTIVE,
+            detected_at=now - timedelta(hours=2),
+        )
+        stale_notif = UserAlertNotification.objects.create(
+            user=self.admin_user,
+            alert=stale_alert,
+            notification_type=UserAlertNotification.NotificationType.PROBLEM,
+            is_read=False,
+            popup_delivered=False,
+        )
+        UserAlertNotification.objects.filter(pk=stale_notif.pk).update(created_at=now - timedelta(hours=2))
+
+        # 2. Orphaned notification (host subsequently deleted -> zabbix_host=None)
+        orphan_alert = NetworkAlert.objects.create(
+            zabbix_event_id='88202',
+            zabbix_host=deleted_host,
+            device_name='Deleted_Router_02',
+            ip_address='10.238.220.4',
+            problem_description='Host removed later',
+            severity=ZabbixProblem.Severity.HIGH,
+            status=NetworkAlert.Status.ACTIVE,
+            detected_at=now - timedelta(minutes=2),
+        )
+        orphan_notif = UserAlertNotification.objects.create(
+            user=self.admin_user,
+            alert=orphan_alert,
+            notification_type=UserAlertNotification.NotificationType.PROBLEM,
+            is_read=False,
+            popup_delivered=False,
+        )
+        deleted_host.delete()
+
+        # 3. Fresh eligible router notification (2 minutes old)
+        fresh_alert = NetworkAlert.objects.create(
+            zabbix_event_id='88203',
+            zabbix_host=router_host,
+            device_name='Fresh_Router_03',
+            ip_address='10.238.220.3',
+            problem_description='Current outage',
+            severity=ZabbixProblem.Severity.HIGH,
+            status=NetworkAlert.Status.ACTIVE,
+            detected_at=now - timedelta(minutes=2),
+        )
+        fresh_notif = UserAlertNotification.objects.create(
+            user=self.admin_user,
+            alert=fresh_alert,
+            notification_type=UserAlertNotification.NotificationType.PROBLEM,
+            is_read=False,
+            popup_delivered=False,
+        )
+
+        self.client.force_login(self.admin_user)
+        feed = self.client.get(reverse('monitoring:notification_feed')).json()
+
+        # Only fresh router alert is queued as popup; stale & orphan popups are expired safely
+        self.assertEqual(len(feed['new_popups']), 1)
+        self.assertEqual(feed['new_popups'][0]['notification_id'], str(fresh_notif.pk))
+
+        stale_notif.refresh_from_db()
+        orphan_notif.refresh_from_db()
+        fresh_notif.refresh_from_db()
+        self.assertTrue(stale_notif.popup_delivered)
+        self.assertFalse(stale_notif.is_read)
+        self.assertTrue(orphan_notif.popup_delivered)
+        self.assertFalse(orphan_notif.is_read)
+        self.assertFalse(fresh_notif.popup_delivered)
+        # All NetworkAlert incident history remains intact
+        self.assertEqual(NetworkAlert.objects.filter(zabbix_event_id__in=['88201', '88202', '88203']).count(), 3)
+
+        # Re-enabling popup_enabled expires older >5m backlog without flooding while keeping <5m alert
+        pref = NotificationPreference.for_user(self.engineer_user)
+        pref.popup_enabled = False
+        pref.save()
+        eng_old = UserAlertNotification.objects.create(
+            user=self.engineer_user,
+            alert=fresh_alert,
+            notification_type=UserAlertNotification.NotificationType.PROBLEM,
+            is_read=False,
+            popup_delivered=False,
+        )
+        UserAlertNotification.objects.filter(pk=eng_old.pk).update(created_at=now - timedelta(minutes=15))
+
+        self.client.force_login(self.engineer_user)
+        pref_resp = self.client.post(
+            reverse('monitoring:notification_preferences'),
+            data=json.dumps({'popup_enabled': True}),
+            content_type='application/json',
+        )
+        self.assertEqual(pref_resp.status_code, 200)
+        eng_old.refresh_from_db()
+        self.assertTrue(eng_old.popup_delivered)
+        self.assertFalse(eng_old.is_read)
+
+    def test_sync_error_payload_sanitized_and_cleared_on_recovery(self):
+        ZabbixSyncStatus.objects.create(
+            status=ZabbixSyncStatus.Status.AUTH_ERROR,
+            message='Zabbix authentication failed for token SuperSecretTokenValue999',
+        )
+        self.client.force_login(self.admin_user)
+        with override_settings(ZABBIX_API_TOKEN='SuperSecretTokenValue999'):
+            err_feed = self.client.get(reverse('monitoring:notification_feed')).json()
+
+        self.assertEqual(err_feed['server_status_code'], ZabbixSyncStatus.Status.AUTH_ERROR)
+        self.assertIn('poll_interval_seconds', err_feed)
+        self.assertIn('sync_error_message', err_feed)
+        self.assertNotIn('SuperSecretTokenValue999', err_feed['sync_error_message'])
+        self.assertIn('[REDACTED]', err_feed['sync_error_message'])
+
+        ZabbixSyncStatus.objects.create(
+            status=ZabbixSyncStatus.Status.CONNECTED,
+            message='Synchronized 2 monitored device(s)',
+        )
+        ok_feed = self.client.get(reverse('monitoring:notification_feed')).json()
+        self.assertEqual(ok_feed['server_status_code'], ZabbixSyncStatus.Status.CONNECTED)
+        self.assertEqual(ok_feed['sync_error_message'], '')

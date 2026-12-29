@@ -623,6 +623,92 @@ class NetworkInventoryManagementTests(TestCase):
         with self.assertRaises(ValidationError):
             bad_lon.full_clean()
 
+    def test_16_provider_sdwan_serial_number_and_site_name_unit_labels(self):
+        self.client.force_login(self.admin_user)
+
+        # Add Network Record form contains Provider/SDWAN Serial Number & Site Name / Unit
+        add_get = self.client.get(reverse('inventory_manage:create'))
+        self.assertEqual(add_get.status_code, 200)
+        self.assertContains(add_get, 'Provider/SDWAN Serial Number')
+        self.assertContains(add_get, 'Site Name / Unit')
+
+        # Existing record without serial number stays blank/intact
+        self.record.refresh_from_db()
+        self.assertEqual(self.record.provider_sdwan_serial_number, '')
+
+        # Create record WITHOUT Provider/SDWAN Serial Number (must remain optional)
+        optional_create_resp = self.client.post(
+            reverse('inventory_manage:create'),
+            self._valid_payload(
+                site_name='Optional Serial Site',
+                connection_name='CKT-OPT-01',
+                ip_range='10.210.98.0/24',
+                gateway_ip='10.210.98.1',
+                provider_sdwan_serial_number='',
+            ),
+        )
+        self.assertEqual(optional_create_resp.status_code, 302)
+        opt_created = NetworkInventory.objects.get(connection_name='CKT-OPT-01')
+        self.assertEqual(opt_created.provider_sdwan_serial_number, '')
+
+        # Edit existing record leaving Provider/SDWAN Serial Number blank
+        optional_edit_resp = self.client.post(
+            reverse('inventory_manage:update', args=[opt_created.pk]),
+            self._valid_payload(
+                site_name=opt_created.site_name,
+                connection_name=opt_created.connection_name,
+                ip_range=opt_created.ip_range,
+                gateway_ip=opt_created.gateway_ip,
+                provider_sdwan_serial_number='',
+            ),
+        )
+        self.assertEqual(optional_edit_resp.status_code, 302)
+        opt_created.refresh_from_db()
+        self.assertEqual(opt_created.provider_sdwan_serial_number, '')
+
+        # Create record with Provider/SDWAN Serial Number
+        create_resp = self.client.post(
+            reverse('inventory_manage:create'),
+            self._valid_payload(
+                site_name='Unit Serial Site 01',
+                connection_name='CKT-SN-01',
+                ip_range='10.210.99.0/24',
+                gateway_ip='10.210.99.1',
+                provider_sdwan_serial_number='SDWAN-NEW-1122',
+            ),
+        )
+        self.assertEqual(create_resp.status_code, 302)
+        created = NetworkInventory.objects.get(connection_name='CKT-SN-01')
+        self.assertEqual(created.provider_sdwan_serial_number, 'SDWAN-NEW-1122')
+
+        # Detail view displays Provider/SDWAN Serial Number and Site Name / Unit
+        detail_resp = self.client.get(reverse('inventory_manage:detail', args=[created.pk]))
+        self.assertContains(detail_resp, 'Provider/SDWAN Serial Number')
+        self.assertContains(detail_resp, 'SDWAN-NEW-1122')
+        self.assertContains(detail_resp, 'Site Name / Unit')
+
+        # Edit existing record that previously lacked a serial number
+        edit_resp = self.client.post(
+            reverse('inventory_manage:update', args=[self.record.pk]),
+            self._valid_payload(
+                site_name=self.record.site_name,
+                connection_name=self.record.connection_name,
+                ip_range=self.record.ip_range,
+                gateway_ip=self.record.gateway_ip,
+                provider_sdwan_serial_number='SDWAN-EDITED-3344',
+            ),
+        )
+        self.assertEqual(edit_resp.status_code, 302)
+        self.record.refresh_from_db()
+        self.assertEqual(self.record.provider_sdwan_serial_number, 'SDWAN-EDITED-3344')
+
+        # Inventory records table includes Provider/SDWAN Serial Number column with serials & em-dash fallback
+        list_resp = self.client.get(reverse('inventory_manage:list'))
+        self.assertEqual(list_resp.status_code, 200)
+        self.assertContains(list_resp, '<th>Provider/SDWAN Serial Number</th>')
+        self.assertContains(list_resp, '<code>SDWAN-EDITED-3344</code>')
+        self.assertContains(list_resp, '&mdash;')
+
 
 class LocationMapTests(TestCase):
     def setUp(self):
@@ -1110,89 +1196,3 @@ class LocationMapTests(TestCase):
         viewer_api = self.client.get(api_url)
         self.assertEqual(viewer_api.status_code, 200)
         self.assertEqual(viewer_api.json()['mapped_count'], 2)
-
-    def test_16_provider_sdwan_serial_number_and_site_name_unit_labels(self):
-        self.client.force_login(self.admin_user)
-
-        # Add Network Record form contains Provider/SDWAN Serial Number & Site Name / Unit
-        add_get = self.client.get(reverse('inventory_manage:create'))
-        self.assertEqual(add_get.status_code, 200)
-        self.assertContains(add_get, 'Provider/SDWAN Serial Number')
-        self.assertContains(add_get, 'Site Name / Unit')
-
-        # Existing record without serial number stays blank/intact
-        self.record.refresh_from_db()
-        self.assertEqual(self.record.provider_sdwan_serial_number, '')
-
-        # Create record WITHOUT Provider/SDWAN Serial Number (must remain optional)
-        optional_create_resp = self.client.post(
-            reverse('inventory_manage:create'),
-            self._valid_payload(
-                site_name='Optional Serial Site',
-                connection_name='CKT-OPT-01',
-                ip_range='10.210.98.0/24',
-                gateway_ip='10.210.98.1',
-                provider_sdwan_serial_number='',
-            ),
-        )
-        self.assertEqual(optional_create_resp.status_code, 302)
-        opt_created = NetworkInventory.objects.get(connection_name='CKT-OPT-01')
-        self.assertEqual(opt_created.provider_sdwan_serial_number, '')
-
-        # Edit existing record leaving Provider/SDWAN Serial Number blank
-        optional_edit_resp = self.client.post(
-            reverse('inventory_manage:update', args=[opt_created.pk]),
-            self._valid_payload(
-                site_name=opt_created.site_name,
-                connection_name=opt_created.connection_name,
-                ip_range=opt_created.ip_range,
-                gateway_ip=opt_created.gateway_ip,
-                provider_sdwan_serial_number='',
-            ),
-        )
-        self.assertEqual(optional_edit_resp.status_code, 302)
-        opt_created.refresh_from_db()
-        self.assertEqual(opt_created.provider_sdwan_serial_number, '')
-
-        # Create record with Provider/SDWAN Serial Number
-        create_resp = self.client.post(
-            reverse('inventory_manage:create'),
-            self._valid_payload(
-                site_name='Unit Serial Site 01',
-                connection_name='CKT-SN-01',
-                ip_range='10.210.99.0/24',
-                gateway_ip='10.210.99.1',
-                provider_sdwan_serial_number='SDWAN-NEW-1122',
-            ),
-        )
-        self.assertEqual(create_resp.status_code, 302)
-        created = NetworkInventory.objects.get(connection_name='CKT-SN-01')
-        self.assertEqual(created.provider_sdwan_serial_number, 'SDWAN-NEW-1122')
-
-        # Detail view displays Provider/SDWAN Serial Number and Site Name / Unit
-        detail_resp = self.client.get(reverse('inventory_manage:detail', args=[created.pk]))
-        self.assertContains(detail_resp, 'Provider/SDWAN Serial Number')
-        self.assertContains(detail_resp, 'SDWAN-NEW-1122')
-        self.assertContains(detail_resp, 'Site Name / Unit')
-
-        # Edit existing record that previously lacked a serial number
-        edit_resp = self.client.post(
-            reverse('inventory_manage:update', args=[self.record.pk]),
-            self._valid_payload(
-                site_name=self.record.site_name,
-                connection_name=self.record.connection_name,
-                ip_range=self.record.ip_range,
-                gateway_ip=self.record.gateway_ip,
-                provider_sdwan_serial_number='SDWAN-EDITED-3344',
-            ),
-        )
-        self.assertEqual(edit_resp.status_code, 302)
-        self.record.refresh_from_db()
-        self.assertEqual(self.record.provider_sdwan_serial_number, 'SDWAN-EDITED-3344')
-
-        # Inventory records table includes Provider/SDWAN Serial Number column with serials & em-dash fallback
-        list_resp = self.client.get(reverse('inventory_manage:list'))
-        self.assertEqual(list_resp.status_code, 200)
-        self.assertContains(list_resp, '<th>Provider/SDWAN Serial Number</th>')
-        self.assertContains(list_resp, '<code>SDWAN-EDITED-3344</code>')
-        self.assertContains(list_resp, '&mdash;')
